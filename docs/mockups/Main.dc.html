@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StatHound · Game view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#9AA4B2;text-decoration:none}a:hover{color:#E6EAF0}
+.num{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th,.t td{padding:7px 10px;border-bottom:1px solid #262D36;text-align:left}
+.t thead th{color:#9AA4B2;font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 14px 28px; border-bottom: 1px solid #262D36; background: #12161C">
+    <div style="display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.01em">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="14" width="4" height="10" rx="1" fill="#5AA9FF"></rect><rect x="9" y="8" width="4" height="16" rx="1" fill="#E6EAF0"></rect><rect x="16" y="3" width="4" height="21" rx="1" fill="#F59E4B"></rect></svg>
+      StatHound
+    </div>
+    <div style="display: flex; border: 1px solid #2E3640; border-radius: 8px; overflow: hidden; font-size: 13px">
+      <span style="padding: 6px 14px; background: #E6EAF0; color: #0E1116; font-weight: 600">NFL</span>
+      <span style="padding: 6px 14px; color: #8B95A3" title="Phase 2">NBA · soon</span>
+    </div>
+    <nav style="display: flex; gap: 4px; flex-wrap: wrap; font-size: 14px">
+      <a href="Main.dc.html" style="padding: 8px 12px; border-radius: 6px; background: #1E252E; color: #E6EAF0">Games</a>
+      <a href="Player.dc.html" style="padding: 8px 12px; border-radius: 6px">Players</a>
+      <a href="Team.dc.html" style="padding: 8px 12px; border-radius: 6px">Teams</a>
+      <a href="Explorer.dc.html" style="padding: 8px 12px; border-radius: 6px">Explorer</a>
+    </nav>
+    <label style="margin-left: auto; display: flex; align-items: center; gap: 8px; background: #1A2028; border: 1px solid #2E3640; border-radius: 8px; padding: 7px 12px; min-width: 240px; color: #8B95A3">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input aria-label="Search players, teams, games" placeholder="Search players, teams, games" style="background: transparent; border: 0; outline: none; color: #E6EAF0; font: inherit; width: 100%">
+    </label>
+  </header>
+
+  <main style="max-width: 1384px; margin: 0 auto; padding: 22px 28px 40px; display: flex; flex-direction: column; gap: 18px">
+    <section style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+      <div style="display: flex; align-items: center; gap: 22px; flex-wrap: wrap">
+        <div style="display: flex; align-items: baseline; gap: 12px">
+          <span style="font-size: 13px; color: #9AA4B2">KES</span>
+          <span class="num" style="font-size: 40px; font-weight: 600; color: #5AA9FF">27</span>
+          <span style="color: #5E6875">–</span>
+          <span class="num" style="font-size: 40px; font-weight: 600; color: #F59E4B">24</span>
+          <span style="font-size: 13px; color: #9AA4B2">BIS</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 3px">
+          <span style="font-weight: 600">Kestrels at Bisons · Final</span>
+          <span style="color: #9AA4B2; font-size: 13px">Week 9 · Spread BIS −2.5 · Pregame KES win prob 46%</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px">
+        <span style="padding: 5px 10px; border-radius: 999px; border: 1px dashed #4A5361; color: #B4BCC8">Illustrative sample data</span>
+        <span style="padding: 5px 10px; border-radius: 999px; background: #1E252E; color: #B4BCC8">Max WP swing 0.59 · 5 lead changes</span>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
+      <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+
+        <section style="background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px">
+            <div>
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600">Game flow</h2>
+              <p style="margin: 3px 0 0; color: #9AA4B2; font-size: 12px">Kestrels win probability (nflverse WP model · modeled). Shaded side = team favored.</p>
+            </div>
+            <div role="group" aria-label="X axis" style="display: flex; background: #0E1116; border: 1px solid #2E3640; border-radius: 8px; padding: 3px; gap: 2px; font-size: 12px">
+              <sc-for list="{{axes}}" as="ax" hint-placeholder-count="3">
+                <button onClick="{{ax.pick}}" style="border: 0; border-radius: 6px; padding: 6px 10px; background: {{ax.bg}}; color: {{ax.fg}}">{{ax.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="position: relative">
+            <div style="position: absolute; left: 0; top: 0; bottom: 22px; width: 34px; display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: #8B95A3" class="num"><span>100%</span><span>50%</span><span>0%</span></div>
+            <div style="margin-left: 40px; position: relative">
+              <svg viewBox="0 0 1000 220" preserveAspectRatio="none" style="width: 100%; height: 240px; display: block" role="img" aria-label="Win probability chart: Kestrels trail late, win on a TD with 1:24 left">
+                <defs>
+                  <clipPath id="wpA"><rect x="0" y="0" width="1000" height="110"></rect></clipPath>
+                  <clipPath id="wpB"><rect x="0" y="110" width="1000" height="110"></rect></clipPath>
+                </defs>
+                <line x1="250" y1="0" x2="250" y2="220" stroke="#262D36"></line>
+                <line x1="500" y1="0" x2="500" y2="220" stroke="#3A4350"></line>
+                <line x1="750" y1="0" x2="750" y2="220" stroke="#262D36"></line>
+                <line x1="0" y1="110" x2="1000" y2="110" stroke="#3A4350" stroke-dasharray="4 4"></line>
+                <path d="{{areaD}}" fill="#5AA9FF" fill-opacity="0.28" clip-path="url(#wpA)"></path>
+                <path d="{{areaD}}" fill="#F59E4B" fill-opacity="0.28" clip-path="url(#wpB)"></path>
+                <path d="{{lineD}}" fill="none" stroke="#E6EAF0" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+                <path d="{{kesDots}}" fill="#5AA9FF" stroke="#0E1116" stroke-width="1.5"></path>
+                <path d="{{bisDots}}" fill="#F59E4B" stroke="#0E1116" stroke-width="1.5"></path>
+                <rect x="{{cutX}}" y="0" width="{{cutW}}" height="220" fill="#0E1116" fill-opacity="0.62"></rect>
+              </svg>
+              <sc-for list="{{keyMarks}}" as="m" hint-placeholder-count="3">
+                <div style="position: absolute; left: {{m.left}}; top: {{m.top}}; transform: translate(-50%, -50%); width: 22px; height: 22px; border-radius: 50%; background: #E6EAF0; color: #0E1116; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px #161B22">{{m.n}}</div>
+              </sc-for>
+              <div style="display: flex; justify-content: space-between; font-size: 11px; color: #8B95A3; margin-top: 6px" class="num">
+                <sc-for list="{{ticks}}" as="tk" hint-placeholder-count="5"><span>{{tk}}</span></sc-for>
+              </div>
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; font-size: 12px; color: #B4BCC8">
+            <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #5AA9FF"></span>KES score</span>
+            <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #F59E4B"></span>BIS score</span>
+            <span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 50%; background: #E6EAF0; color: #0E1116; font-size: 9px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">1</span>Biggest |WPA| plays</span>
+            <span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 10px; background: #0E1116; border: 1px solid #3A4350"></span>After box-score cutoff</span>
+          </div>
+        </section>
+
+        <section style="background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 12px">
+            <div>
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600">Drive chart</h2>
+              <p style="margin: 3px 0 0; color: #9AA4B2; font-size: 12px">Each bar runs from start to end field position, offense's own goal → opponent goal. Color = drive EPA.</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 11px; color: #9AA4B2" class="num">
+              <span>−4 EPA</span>
+              <span style="width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #E8668F, #3A3F48, #36C5A3)"></span>
+              <span>+4 EPA</span>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 34px 46px 30px minmax(0, 1fr) 56px 54px; gap: 6px 10px; align-items: center; font-size: 12px; color: #9AA4B2; padding-bottom: 6px; border-bottom: 1px solid #262D36">
+            <span>#</span><span>Off</span><span>Qtr</span>
+            <span style="display: flex; justify-content: space-between" class="num"><span>Own 0</span><span>25</span><span>50</span><span>25</span><span>Opp 0</span></span>
+            <span>Result</span><span style="text-align: right">EPA</span>
+          </div>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{drives}}" as="d" hint-placeholder-count="22">
+              <div style="display: grid; grid-template-columns: 34px 46px 30px minmax(0, 1fr) 56px 54px; gap: 10px; align-items: center; height: 24px; font-size: 12px; opacity: {{d.op}}">
+                <span class="num" style="color: #8B95A3">{{d.n}}</span>
+                <span style="font-weight: 600; color: {{d.tc}}">{{d.team}}</span>
+                <span class="num" style="color: #8B95A3">Q{{d.q}}</span>
+                <span style="position: relative; height: 12px; background: #1C222A; border-radius: 3px">
+                  <span style="position: absolute; top: 0; bottom: 0; left: {{d.left}}; width: {{d.width}}; background: {{d.color}}; border-radius: 3px"></span>
+                </span>
+                <span style="color: {{d.rc}}; font-weight: {{d.rw}}">{{d.result}}</span>
+                <span class="num" style="text-align: right; color: #E6EAF0">{{d.epaTxt}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+      </div>
+
+      <aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+        <section style="background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+          <h2 style="margin: 0 0 12px; font-size: 16px; font-weight: 600">Biggest swings</h2>
+          <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px">
+            <li style="display: flex; gap: 12px">
+              <span style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #E6EAF0; color: #0E1116; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>
+              <div style="display: flex; flex-direction: column; gap: 3px"><span>K. Ames 22-yd TD pass to J. Pell on 4th &amp; 6</span><span style="font-size: 12px; color: #9AA4B2" class="num">Q4 1:24 · WP 17% → 76% · <span style="color: #5AA9FF">+0.59 WPA</span></span></div>
+            </li>
+            <li style="display: flex; gap: 12px">
+              <span style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #E6EAF0; color: #0E1116; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+              <div style="display: flex; flex-direction: column; gap: 3px"><span>D. Ruiz 18-yd TD pass to C. Vance</span><span style="font-size: 12px; color: #9AA4B2" class="num">Q4 6:48 · WP 63% → 25% · <span style="color: #F59E4B">−0.38 WPA</span></span></div>
+            </li>
+            <li style="display: flex; gap: 12px">
+              <span style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #E6EAF0; color: #0E1116; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span>
+              <div style="display: flex; flex-direction: column; gap: 3px"><span>T. Okafor fumble, recovered by BIS at KES 38</span><span style="font-size: 12px; color: #9AA4B2" class="num">Q2 1:12 · WP 52% → 38% · <span style="color: #F59E4B">−0.14 WPA</span></span></div>
+            </li>
+          </ol>
+        </section>
+
+        <section style="background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+          <h2 style="margin: 0 0 4px; font-size: 16px; font-weight: 600">Team comparison</h2>
+          <p style="margin: 0 0 14px; color: #9AA4B2; font-size: 12px">Through: <strong style="color: #E6EAF0">{{cutLabel}}</strong> · garbage time excluded</p>
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <sc-for list="{{compare}}" as="c" hint-placeholder-count="5">
+              <div style="display: flex; flex-direction: column; gap: 5px">
+                <div style="display: flex; justify-content: space-between; font-size: 13px">
+                  <span class="num" style="color: #5AA9FF; font-weight: 600">{{c.a}}</span>
+                  <span style="color: #9AA4B2; font-size: 12px">{{c.label}}</span>
+                  <span class="num" style="color: #F59E4B; font-weight: 600">{{c.b}}</span>
+                </div>
+                <div style="display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: #262D36">
+                  <span style="width: {{c.wa}}; background: #5AA9FF"></span>
+                  <span style="flex: 1; background: #F59E4B"></span>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+
+        <section style="background: #161B22; border: 1px dashed #3A4350; border-radius: 12px; padding: 16px 18px; font-size: 12px; color: #B4BCC8; line-height: 1.5">
+          <strong style="color: #E6EAF0">Context note</strong><br>
+          KES offense this game: <span class="num">+0.21</span> EPA/play vs season <span class="num">+0.04</span> (78th pct game). BIS defense ranks 24th in EPA/play allowed, so read the spike in that light.
+        </section>
+      </aside>
+    </div>
+
+    <section style="background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px">
+        <div>
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Box score at a moment</h2>
+          <p style="margin: 3px 0 0; color: #9AA4B2; font-size: 12px">Rebuilt from play-by-play up to the cutoff. Score at cutoff: <span class="num" style="color: #E6EAF0">KES {{scoreK}} – {{scoreB}} BIS</span></p>
+        </div>
+        <div role="group" aria-label="Box score cutoff" style="display: flex; background: #0E1116; border: 1px solid #2E3640; border-radius: 8px; padding: 3px; gap: 2px; font-size: 12px">
+          <sc-for list="{{cuts}}" as="ct" hint-placeholder-count="4">
+            <button onClick="{{ct.pick}}" style="border: 0; border-radius: 6px; padding: 7px 12px; background: {{ct.bg}}; color: {{ct.fg}}">{{ct.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px">
+        <div style="flex: 1 1 520px; min-width: 0; overflow-x: auto">
+          <h3 style="margin: 0 0 6px; font-size: 12px; color: #9AA4B2; font-weight: 500; text-transform: uppercase; letter-spacing: .06em">Passing</h3>
+          <table class="t">
+            <thead><tr>
+              <th scope="col" style="width: 30%">Player</th><th scope="col" style="width: 10%">Tm</th><th scope="col" style="width: 14%; text-align: right">C/Att</th><th scope="col" style="width: 12%; text-align: right">Yds</th><th scope="col" style="width: 10%; text-align: right">TD</th><th scope="col" style="width: 10%; text-align: right">INT</th><th scope="col" style="width: 14%; text-align: right">EPA</th>
+            </tr></thead>
+            <tbody>
+              <sc-for list="{{passRows}}" as="r" hint-placeholder-count="2">
+                <tr><th scope="row" style="font-weight: 500">{{r.name}}</th><td style="color: {{r.tc}}; font-weight: 600">{{r.team}}</td><td class="num" style="text-align: right">{{r.ca}}</td><td class="num" style="text-align: right">{{r.yds}}</td><td class="num" style="text-align: right">{{r.td}}</td><td class="num" style="text-align: right">{{r.int}}</td><td class="num" style="text-align: right; color: {{r.ec}}">{{r.epa}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <div style="flex: 1 1 520px; min-width: 0; overflow-x: auto">
+          <h3 style="margin: 0 0 6px; font-size: 12px; color: #9AA4B2; font-weight: 500; text-transform: uppercase; letter-spacing: .06em">Rushing &amp; receiving</h3>
+          <table class="t">
+            <thead><tr>
+              <th scope="col" style="width: 30%">Player</th><th scope="col" style="width: 10%">Tm</th><th scope="col" style="width: 12%">Type</th><th scope="col" style="width: 12%; text-align: right">Touch</th><th scope="col" style="width: 12%; text-align: right">Yds</th><th scope="col" style="width: 10%; text-align: right">TD</th><th scope="col" style="width: 14%; text-align: right">EPA</th>
+            </tr></thead>
+            <tbody>
+              <sc-for list="{{skillRows}}" as="r" hint-placeholder-count="5">
+                <tr><th scope="row" style="font-weight: 500">{{r.name}}</th><td style="color: {{r.tc}}; font-weight: 600">{{r.team}}</td><td style="color: #9AA4B2">{{r.type}}</td><td class="num" style="text-align: right">{{r.t}}</td><td class="num" style="text-align: right">{{r.yds}}</td><td class="num" style="text-align: right">{{r.td}}</td><td class="num" style="text-align: right; color: {{r.ec}}">{{r.epa}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { axis: 'time', cut: 4 }; }
+  renderVals() {
+    var K = '#5AA9FF', B = '#F59E4B', self = this;
+    var cut = this.state.cut, axis = this.state.axis;
+    var scores = [[5.5,'B',7],[12.2,'K',3],[19.0,'K',7],[27.5,'B',3],[29.4,'B',7],[36.0,'K',7],[47.0,'K',3],[53.2,'B',7],[58.6,'K',7]];
+    var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    function marginAt(t) { var m = 0; scores.forEach(function (s) { if (s[0] <= t) m += s[1] === 'K' ? s[2] : -s[2]; }); return m; }
+    var pts = [], noise = 0, wpAt = {};
+    for (var i = 0; i <= 150; i++) {
+      var t = i * 0.4, r = Math.max(60 - t, 0.05);
+      noise = noise * 0.9 + (rnd() - 0.5) * 0.35;
+      var z = marginAt(t) * 0.09 / Math.sqrt(r / 60 + 0.03) - 0.16 + noise * (r / 60 + 0.2);
+      var wp = t >= 59.9 ? 0.995 : 1 / (1 + Math.exp(-z));
+      pts.push([t / 60 * 1000, 10 + (1 - wp) * 200]); wpAt[i] = wp;
+    }
+    function yAt(t) { return pts[Math.min(150, Math.round(t / 0.4))][1]; }
+    var lineD = pts.map(function (p, j) { return (j ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    var areaD = lineD + ' L1000 110 L0 110 Z';
+    function dots(team) { return scores.filter(function (s) { return s[1] === team; }).map(function (s) { var x = s[0] / 60 * 1000, y = yAt(s[0]); return 'M' + (x - 6) + ' ' + y + ' a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0'; }).join(' '); }
+    var keyMarks = [[58.6, 1], [53.2, 2], [28.8, 3]].map(function (k) { return { n: k[1], left: (k[0] / 60 * 100).toFixed(2) + '%', top: (yAt(k[0]) / 220 * 240) + 'px' }; });
+    var tickSets = { time: ['Kickoff', 'Q2', 'Half', 'Q4', 'Final'], play: ['Play 0', '32', '64', '96', '128'], drive: ['Drive 1', '6', '12', '17', '22'] };
+    var axes = [['time', 'Game time'], ['play', 'Play #'], ['drive', 'Drive #']].map(function (a) { var on = a[0] === axis; return { label: a[1], bg: on ? '#E6EAF0' : 'transparent', fg: on ? '#0E1116' : '#B4BCC8', pick: function () { self.setState({ axis: a[0] }); } }; });
+    var cutLabels = ['Through Q1', 'Halftime', 'Through Q3', 'Final'];
+    var cuts = cutLabels.map(function (l, j) { var on = j + 1 === cut; return { label: l, bg: on ? '#E6EAF0' : 'transparent', fg: on ? '#0E1116' : '#B4BCC8', pick: function () { self.setState({ cut: j + 1 }); } }; });
+    var cutX = cut * 250;
+    var D = [['B',25,100,'TD',3.9,1],['K',22,41,'Punt',-1.2,1],['B',30,38,'Punt',-0.9,1],['K',18,72,'FG',0.8,1],['B',25,47,'Punt',-0.6,1],['K',35,100,'TD',4.1,2],['B',21,33,'Punt',-1.4,2],['K',40,52,'Punt',-0.7,2],['B',25,70,'FG',0.6,2],['K',28,62,'Fumble',-2.9,2],['B',62,100,'TD',2.2,2],['K',25,55,'Half',-0.1,2],['K',25,100,'TD',3.6,3],['B',25,64,'Punt',0.2,3],['K',15,44,'INT',-3.4,3],['B',50,78,'Downs',-0.8,3],['K',22,74,'FG',1.1,4],['B',25,100,'TD',3.3,4],['K',25,33,'Punt',-1.5,4],['B',30,46,'INT',-2.1,4],['K',20,100,'TD',4.0,4],['B',25,41,'End',-0.4,4]];
+    var drives = D.map(function (d, j) {
+      var a = Math.min(Math.abs(d[4]) / 4, 1), col = d[4] >= 0 ? 'rgba(54,197,163,' + (0.3 + a * 0.7).toFixed(2) + ')' : 'rgba(232,102,143,' + (0.3 + a * 0.7).toFixed(2) + ')';
+      var score = d[3] === 'TD' || d[3] === 'FG', to = d[3] === 'INT' || d[3] === 'Fumble' || d[3] === 'Downs';
+      return { n: j + 1, team: d[0] === 'K' ? 'KES' : 'BIS', tc: d[0] === 'K' ? K : B, q: d[5], left: d[1] + '%', width: Math.max(d[2] - d[1], 1.5) + '%', color: col, result: d[3], rc: score ? '#E6EAF0' : to ? '#F08FAE' : '#9AA4B2', rw: score ? 600 : 400, epaTxt: (d[4] > 0 ? '+' : '') + d[4].toFixed(1), op: d[5] <= cut ? 1 : 0.32 };
+    });
+    function sum(q) { var s = []; q.slice(0, cut).forEach(function (row) { row.forEach(function (v, k) { s[k] = (s[k] || 0) + v; }); }); return s; }
+    function fmtE(v) { return (v > 0 ? '+' : '') + v.toFixed(1); }
+    function ec(v) { return v >= 0 ? '#5FD3B5' : '#F08FAE'; }
+    var P = [['K. Ames', 'K', [[5,8,61,0,0,2.1],[7,10,88,1,0,4.6],[4,9,40,0,1,-3.2],[9,12,121,1,0,6.8]]], ['D. Ruiz', 'B', [[6,7,72,1,0,4.9],[5,9,51,0,0,0.4],[8,10,96,0,0,3.1],[6,11,70,1,1,-0.8]]]];
+    var passRows = P.map(function (p) { var s = sum(p[2]); return { name: p[0], team: p[1] === 'K' ? 'KES' : 'BIS', tc: p[1] === 'K' ? K : B, ca: s[0] + '/' + s[1], yds: s[2], td: s[3], int: s[4], epa: fmtE(s[5]), ec: ec(s[5]), raw: s }; });
+    var S = [['T. Okafor','K','Rush',[[4,18,0,-0.6],[5,27,0,0.8],[6,41,1,2.9],[4,12,0,-0.4]]],['J. Pell','K','Rec',[[2,24,0,1.2],[3,41,1,3.3],[1,9,0,-0.9],[4,58,1,4.4]]],['M. Strand','K','Rec',[[2,21,0,0.7],[2,22,0,0.9],[2,19,0,0.4],[3,38,0,1.9]]],['L. Haddad','B','Rush',[[5,22,0,0.3],[7,39,1,2.6],[3,8,0,-1.1],[5,17,0,-0.9]]],['C. Vance','B','Rec',[[3,41,1,3.4],[2,19,0,0.2],[4,52,0,2.5],[3,40,1,1.6]]]];
+    var skillRows = S.map(function (p) { var s = sum(p[3]); return { name: p[0], team: p[1] === 'K' ? 'KES' : 'BIS', tc: p[1] === 'K' ? K : B, type: p[2], t: s[0], yds: s[1], td: s[2], epa: fmtE(s[3]), ec: ec(s[3]), raw: s, side: p[1], kind: p[2] }; });
+    function team(side) {
+      var pr = passRows[side === 'K' ? 0 : 1].raw, rush = skillRows.filter(function (r) { return r.side === side && r.kind === 'Rush'; })[0].raw;
+      var plays = pr[1] + rush[0], epa = pr[5] + rush[3], tos = pr[4] + (side === 'K' && cut >= 2 ? 1 : 0);
+      return { epa: epa, epp: epa / plays, py: pr[2], ry: rush[1], to: tos };
+    }
+    var tk = team('K'), tb = team('B');
+    function row(label, a, b, fmt, higher) { var va = higher ? a : -a, vb = higher ? b : -b, lo = Math.min(va, vb, 0); var wa = (va - lo + 0.01) / ((va - lo) + (vb - lo) + 0.02) * 100; return { label: label, a: fmt(a), b: fmt(b), wa: wa.toFixed(1) + '%' }; }
+    var compare = [row('Total EPA', tk.epa, tb.epa, fmtE, true), row('EPA / play', tk.epp, tb.epp, function (v) { return (v > 0 ? '+' : '') + v.toFixed(2); }, true), row('Pass yards', tk.py, tb.py, String, true), row('Rush yards', tk.ry, tb.ry, String, true), row('Turnovers', tk.to, tb.to, String, false)];
+    var lim = [15, 30, 45, 60][cut - 1], sk = 0, sb = 0;
+    scores.forEach(function (s) { if (s[0] <= lim) { if (s[1] === 'K') sk += s[2]; else sb += s[2]; } });
+    return { axes: axes, ticks: tickSets[axis], lineD: lineD, areaD: areaD, kesDots: dots('K'), bisDots: dots('B'), keyMarks: keyMarks, cutX: cutX, cutW: 1000 - cutX, drives: drives, cuts: cuts, cutLabel: cutLabels[cut - 1], passRows: passRows, skillRows: skillRows, compare: compare, scoreK: sk, scoreB: sb };
+  }
+}
+</script>
+</body>
+</html>

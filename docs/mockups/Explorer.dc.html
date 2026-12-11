@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StatHound · Explorer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#9AA4B2;text-decoration:none}a:hover{color:#E6EAF0}
+.num{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+button{font-family:inherit;cursor:pointer}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th,.t td{padding:8px 10px;border-bottom:1px solid #262D36;text-align:left}
+.t thead th{color:#9AA4B2;font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 14px 28px; border-bottom: 1px solid #262D36; background: #12161C">
+    <div style="display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="14" width="4" height="10" rx="1" fill="#5AA9FF"></rect><rect x="9" y="8" width="4" height="16" rx="1" fill="#E6EAF0"></rect><rect x="16" y="3" width="4" height="21" rx="1" fill="#F59E4B"></rect></svg>
+      StatHound
+    </div>
+    <nav style="display: flex; gap: 4px; flex-wrap: wrap">
+      <a href="Main.dc.html" style="padding: 8px 12px; border-radius: 6px">Games</a>
+      <a href="Player.dc.html" style="padding: 8px 12px; border-radius: 6px">Players</a>
+      <a href="Team.dc.html" style="padding: 8px 12px; border-radius: 6px">Teams</a>
+      <a href="Explorer.dc.html" style="padding: 8px 12px; border-radius: 6px; background: #1E252E; color: #E6EAF0">Explorer</a>
+    </nav>
+    <span style="margin-left: auto; padding: 5px 10px; border-radius: 999px; border: 1px dashed #4A5361; color: #B4BCC8; font-size: 12px">Illustrative sample data · fictional players</span>
+  </header>
+
+  <main style="max-width: 1384px; margin: 0 auto; padding: 22px 28px 40px; display: flex; flex-direction: column; gap: 18px">
+    <section style="background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end">
+        <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px">
+          <span style="font-size: 11px; color: #9AA4B2; text-transform: uppercase; letter-spacing: .06em">Metric</span>
+          <div role="group" aria-label="Metric" style="display: flex; flex-wrap: wrap; background: #0E1116; border: 1px solid #2E3640; border-radius: 8px; padding: 3px; gap: 2px; font-size: 13px">
+            <sc-for list="{{metricBtns}}" as="m" hint-placeholder-count="3">
+              <button onClick="{{m.pick}}" style="border: 0; border-radius: 6px; padding: 7px 12px; background: {{m.bg}}; color: {{m.fg}}">{{m.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; flex: 0 1 180px">
+          <span style="font-size: 11px; color: #9AA4B2; text-transform: uppercase; letter-spacing: .06em">Group by</span>
+          <select style="background: #0E1116; color: #E6EAF0; border: 1px solid #2E3640; border-radius: 8px; padding: 9px 10px; font: inherit"><option>Player</option><option>Team</option><option>Player × season</option><option>Game</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; flex: 0 1 160px">
+          <span style="font-size: 11px; color: #9AA4B2; text-transform: uppercase; letter-spacing: .06em">Position</span>
+          <select style="background: #0E1116; color: #E6EAF0; border: 1px solid #2E3640; border-radius: 8px; padding: 9px 10px; font: inherit"><option>WR</option><option>TE</option><option>RB</option><option>All receivers</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; flex: 0 1 150px">
+          <span style="font-size: 11px; color: #9AA4B2; text-transform: uppercase; letter-spacing: .06em">Min. sample</span>
+          <input value="30 targets" aria-label="Minimum sample" style="background: #0E1116; color: #E6EAF0; border: 1px solid #2E3640; border-radius: 8px; padding: 9px 10px; font: inherit">
+        </label>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px">
+        <span style="color: #9AA4B2; margin-right: 4px">Filters</span>
+        <span style="padding: 6px 11px; border-radius: 999px; background: #1E2A3A; border: 1px solid #335A85; color: #CFE4FF">Down = 3rd</span>
+        <span style="padding: 6px 11px; border-radius: 999px; background: #1E252E; border: 1px solid #2E3640">Season: 2026 REG</span>
+        <span style="padding: 6px 11px; border-radius: 999px; background: #1E252E; border: 1px solid #2E3640">Garbage time: excluded</span>
+        <span style="padding: 6px 11px; border-radius: 999px; border: 1px dashed #4A5361; color: #9AA4B2">+ Filter</span>
+        <span style="width: 1px; height: 20px; background: #2E3640; margin: 0 4px"></span>
+        <span style="color: #9AA4B2">Presets</span>
+        <span style="padding: 6px 11px; border-radius: 999px; border: 1px solid #2E3640; color: #B4BCC8">Red zone</span>
+        <span style="padding: 6px 11px; border-radius: 999px; border: 1px solid #2E3640; color: #B4BCC8">3rd &amp; long</span>
+        <span style="padding: 6px 11px; border-radius: 999px; border: 1px solid #2E3640; color: #B4BCC8">2-minute drill</span>
+        <span style="padding: 6px 11px; border-radius: 999px; border: 1px solid #2E3640; color: #B4BCC8">Last 4 games</span>
+      </div>
+      <div class="num" style="font-size: 11px; color: #8B95A3; background: #0E1116; border: 1px solid #232A33; border-radius: 6px; padding: 7px 10px; overflow-x: auto; white-space: nowrap">stathound.app/explore?m={{metricKey}}&amp;by=player&amp;pos=WR&amp;down=3&amp;season=2026&amp;gt=0&amp;min=30 · shareable link</div>
+    </section>
+
+    <section style="background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-end">
+        <div>
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">{{title}}</h2>
+          <p style="margin: 3px 0 0; color: #9AA4B2; font-size: 12px">{{count}} qualified WRs, one dot each. Auto chart: one metric × players → beeswarm. Dashed line = median.</p>
+        </div>
+        <div style="display: flex; gap: 14px; font-size: 12px; color: #B4BCC8">
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #5AA9FF"></span>Top 5</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #F59E4B"></span>Pinned: J. Pell</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #5E6875"></span>Others</span>
+        </div>
+      </div>
+      <div style="position: relative; height: 260px; margin-top: 18px; background: #12171E; border-radius: 8px">
+        <span style="position: absolute; top: 0; bottom: 0; left: {{medX}}; border-left: 1px dashed #8B95A3"></span>
+        <span class="num" style="position: absolute; top: 6px; left: {{medX}}; margin-left: 6px; font-size: 11px; color: #9AA4B2">median {{medTxt}}</span>
+        <sc-for list="{{dots}}" as="d" hint-placeholder-count="80">
+          <span title="{{d.tip}}" style="position: absolute; left: {{d.x}}; top: {{d.y}}; width: {{d.s}}; height: {{d.s}}; margin: -5px 0 0 -5px; border-radius: 50%; background: {{d.c}}; box-shadow: 0 0 0 1.5px #12171E"></span>
+        </sc-for>
+        <sc-for list="{{labels}}" as="l" hint-placeholder-count="6">
+          <span style="position: absolute; left: {{l.x}}; top: {{l.y}}; transform: translate(-50%, 0); font-size: 11px; white-space: nowrap; color: {{l.c}}; font-weight: 600">{{l.name}}</span>
+        </sc-for>
+      </div>
+      <div class="num" style="display: flex; justify-content: space-between; font-size: 11px; color: #8B95A3; margin-top: 6px"><span>{{lo}}</span><span>{{axisLabel}}</span><span>{{hi}}</span></div>
+    </section>
+
+    <section style="background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Leaderboard</h2>
+        <div style="display: flex; gap: 8px; font-size: 12px">
+          <span style="padding: 6px 11px; border-radius: 6px; border: 1px solid #2E3640; color: #B4BCC8">Export CSV</span>
+          <span style="padding: 6px 11px; border-radius: 6px; border: 1px solid #2E3640; color: #B4BCC8">Save view</span>
+        </div>
+      </div>
+      <div style="overflow-x: auto">
+        <table class="t" style="min-width: 760px">
+          <thead><tr>
+            <th scope="col" style="width: 6%">#</th><th scope="col" style="width: 24%">Player</th><th scope="col" style="width: 10%">Team</th><th scope="col" style="width: 12%; text-align: right">Targets</th><th scope="col" style="width: 14%; text-align: right">{{colLabel}}</th><th scope="col" style="width: 12%; text-align: right">95% CI ±</th><th scope="col" style="width: 22%">Percentile</th>
+          </tr></thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+              <tr><td class="num" style="color: #8B95A3">{{r.rank}}</td><th scope="row" style="font-weight: 500; color: {{r.nc}}">{{r.name}}</th><td style="color: #9AA4B2">{{r.team}}</td><td class="num" style="text-align: right">{{r.n}}</td><td class="num" style="text-align: right; font-weight: 600">{{r.v}}</td><td class="num" style="text-align: right; color: #9AA4B2">{{r.ci}}</td><td><div style="height: 8px; border-radius: 4px; background: #1C222A"><div style="width: {{r.p}}; height: 8px; border-radius: 4px; background: #5AA9FF"></div></div></td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin: 10px 0 0; font-size: 11px; color: #8B95A3">Rates are summed numerator ÷ summed denominator over the filtered plays, never averages of per-game rates.</p>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { metric: 'ts' }; }
+  renderVals() {
+    var self = this, metric = this.state.metric;
+    var M = {
+      ts: { label: '3rd-down target share', key: 'tgt_share', lo: 0.05, hi: 0.40, mu: 0.17, sd: 0.06, pct: true, seed: 5 },
+      wopr: { label: 'WOPR (3rd down)', key: 'wopr', lo: 0.05, hi: 0.85, mu: 0.36, sd: 0.13, pct: false, seed: 9 },
+      epa: { label: 'EPA / target (3rd down)', key: 'epa_tgt', lo: -0.8, hi: 1.2, mu: 0.12, sd: 0.33, pct: false, seed: 13 }
+    };
+    var m = M[metric], seed = m.seed;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    function gauss() { return Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd()); }
+    var sur = ['Pell','Vance','Odum','Kerr','Mbeki','Lund','Tavares','Price','Oyelaran','Brandt','Sato','Quill','Ferro','Achebe','Hale','Novak','Ruiz','Dunmore','Ivers','Castellan'];
+    var ini = 'ABCDEFGHJKLMNPRSTW';
+    var codes = ['KES','BIS','MNT','OWL','HAR','CAP','WOL','SAB','FOX','PIK','OTT','LYN','HRN','CRN','BAD','MOO','VIP','STG','ORC','ELK','YAK','IBX','KOD','GUL','PUM','SKY','TID','BLZ','BRK','QUA','RID','ANV'];
+    var P = [];
+    for (var i = 0; i < 78; i++) {
+      var v = m.mu + gauss() * m.sd; v = Math.max(m.lo + 0.01, Math.min(m.hi - 0.01, v));
+      var name = i === 0 ? 'J. Pell' : ini[Math.floor(rnd() * ini.length)] + '. ' + sur[Math.floor(rnd() * sur.length)];
+      P.push({ name: name, team: i === 0 ? 'KES' : codes[Math.floor(rnd() * 32)], v: i === 0 ? m.mu + m.sd * 1.1 : v, n: 30 + Math.floor(rnd() * 45) });
+    }
+    var sorted = P.slice().sort(function (a, b) { return b.v - a.v; });
+    sorted.forEach(function (p, j) { p.rank = j + 1; p.pctile = Math.round((1 - j / (sorted.length - 1)) * 100); });
+    function fx(v) { return (v - m.lo) / (m.hi - m.lo) * 100; }
+    function fmt(v) { return m.pct ? (v * 100).toFixed(1) + '%' : (v > 0 && metric === 'epa' ? '+' : '') + v.toFixed(2); }
+    var bins = {}, dots = [], labels = [];
+    sorted.slice().reverse().forEach(function (p) {
+      var b = Math.round(fx(p.v) / 1.4), k = bins[b] || 0; bins[b] = k + 1;
+      var off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 13, top = 130 + off;
+      var top5 = p.rank <= 5, pin = p.name === 'J. Pell';
+      p.px = fx(p.v); p.py = top;
+      dots.push({ x: fx(p.v).toFixed(2) + '%', y: top + 'px', s: top5 || pin ? '12px' : '10px', c: pin ? '#F59E4B' : top5 ? '#5AA9FF' : '#5E6875', tip: p.name + ' · ' + fmt(p.v) });
+    });
+    sorted.filter(function (p) { return p.rank <= 3 || p.name === 'J. Pell'; }).forEach(function (p, j) {
+      labels.push({ name: p.name, x: p.px.toFixed(2) + '%', y: (p.py < 130 ? p.py - 26 : p.py + 10) + 'px', c: p.name === 'J. Pell' ? '#F7B371' : '#7DBBFF' });
+    });
+    var med = sorted[Math.floor(sorted.length / 2)].v;
+    var rows = sorted.slice(0, 10).map(function (p) {
+      var ci = m.pct ? 1.96 * Math.sqrt(p.v * (1 - p.v) / (p.n * 5.5)) : 1.96 * m.sd * 2.4 / Math.sqrt(p.n);
+      return { rank: p.rank, name: p.name, team: p.team, n: p.n, v: fmt(p.v), ci: m.pct ? (ci * 100).toFixed(1) + '%' : ci.toFixed(2), p: p.pctile + '%', nc: p.name === 'J. Pell' ? '#F7B371' : '#E6EAF0' };
+    });
+    var metricBtns = [['ts', 'Target share'], ['wopr', 'WOPR'], ['epa', 'EPA / target']].map(function (a) { var on = a[0] === metric; return { label: a[1], bg: on ? '#E6EAF0' : 'transparent', fg: on ? '#0E1116' : '#B4BCC8', pick: function () { self.setState({ metric: a[0] }); } }; });
+    return { metricBtns: metricBtns, metricKey: m.key, title: m.label + ' · WRs, min 30 targets', count: sorted.length, dots: dots, labels: labels, medX: fx(med).toFixed(2) + '%', medTxt: fmt(med), lo: fmt(m.lo), hi: fmt(m.hi), axisLabel: m.label + ' →', rows: rows, colLabel: m.label.replace(' (3rd down)', '').replace('3rd-down ', '') };
+  }
+}
+</script>
+</body>
+</html>

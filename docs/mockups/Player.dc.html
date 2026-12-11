@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StatHound · Player view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#9AA4B2;text-decoration:none}a:hover{color:#E6EAF0}
+.num{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 14px 28px; border-bottom: 1px solid #262D36; background: #12161C">
+    <div style="display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="14" width="4" height="10" rx="1" fill="#5AA9FF"></rect><rect x="9" y="8" width="4" height="16" rx="1" fill="#E6EAF0"></rect><rect x="16" y="3" width="4" height="21" rx="1" fill="#F59E4B"></rect></svg>
+      StatHound
+    </div>
+    <nav style="display: flex; gap: 4px; flex-wrap: wrap">
+      <a href="Main.dc.html" style="padding: 8px 12px; border-radius: 6px">Games</a>
+      <a href="Player.dc.html" style="padding: 8px 12px; border-radius: 6px; background: #1E252E; color: #E6EAF0">Players</a>
+      <a href="Team.dc.html" style="padding: 8px 12px; border-radius: 6px">Teams</a>
+      <a href="Explorer.dc.html" style="padding: 8px 12px; border-radius: 6px">Explorer</a>
+    </nav>
+    <span style="margin-left: auto; padding: 5px 10px; border-radius: 999px; border: 1px dashed #4A5361; color: #B4BCC8; font-size: 12px">Illustrative sample data</span>
+  </header>
+
+  <main style="max-width: 1384px; margin: 0 auto; padding: 22px 28px 40px; display: flex; flex-direction: column; gap: 18px">
+    <section style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+      <div style="display: flex; align-items: center; gap: 16px">
+        <div style="width: 56px; height: 56px; border-radius: 12px; background: #1E2A3A; color: #5AA9FF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px">KA</div>
+        <div>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em">K. Ames</h1>
+          <p style="margin: 4px 0 0; color: #9AA4B2">QB · Kestrels · 9 games · 362 dropbacks · compared with 32 qualified QBs (min 150 dropbacks)</p>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px">
+        <span style="padding: 6px 11px; border-radius: 999px; background: #1E252E; border: 1px solid #2E3640">Season: 2026 REG</span>
+        <span style="padding: 6px 11px; border-radius: 999px; background: #1E252E; border: 1px solid #2E3640">Garbage time: excluded</span>
+        <span style="padding: 6px 11px; border-radius: 999px; background: #1E252E; border: 1px solid #2E3640">Situation: all</span>
+        <span style="padding: 6px 11px; border-radius: 999px; border: 1px dashed #4A5361; color: #9AA4B2">+ Filter</span>
+        <span style="padding: 6px 11px; border-radius: 999px; border: 1px dashed #4A5361; color: #9AA4B2">Compare player</span>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: stretch">
+      <section style="flex: 1 1 380px; min-width: 0; background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Percentile profile</h2>
+        <p style="margin: 3px 0 14px; color: #9AA4B2; font-size: 12px">Percentile among qualified QBs. Lower-is-better stats are flipped, so right is always good.</p>
+        <div style="display: flex; flex-direction: column; gap: 11px">
+          <sc-for list="{{pct}}" as="p" hint-placeholder-count="10">
+            <div style="display: grid; grid-template-columns: minmax(0, 1.3fr) 64px minmax(0, 1.4fr) 30px; gap: 10px; align-items: center">
+              <span style="font-size: 13px; display: flex; align-items: center; gap: 6px">{{p.label}}<sc-if value="{{p.modeled}}" hint-placeholder-val="{{ false }}"><span title="Modeled stat" style="font-size: 9px; padding: 1px 4px; border-radius: 3px; border: 1px solid #4A5361; color: #9AA4B2">M</span></sc-if></span>
+              <span class="num" style="font-size: 13px; text-align: right">{{p.val}}</span>
+              <span style="position: relative; height: 14px; background: #1C222A; border-radius: 7px">
+                <span style="position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #4A5361"></span>
+                <span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{p.w}}; background: {{p.color}}; border-radius: 7px"></span>
+              </span>
+              <span class="num" style="font-size: 13px; font-weight: 600; text-align: right; color: {{p.tc}}">{{p.p}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <p style="margin: 14px 0 0; font-size: 11px; color: #8B95A3">M = modeled (EPA, CPOE use nflverse models). Line at 50 = median QB.</p>
+      </section>
+
+      <section style="flex: 2 1 560px; min-width: 0; background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+          <div>
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">Season timeline</h2>
+            <p style="margin: 3px 0 0; color: #9AA4B2; font-size: 12px">Bars = single game. Line = rolling 3-game mean, band = 95% CI. Dashed = league average.</p>
+          </div>
+          <div role="group" aria-label="Timeline metric" style="display: flex; background: #0E1116; border: 1px solid #2E3640; border-radius: 8px; padding: 3px; gap: 2px; font-size: 12px">
+            <sc-for list="{{metrics}}" as="m" hint-placeholder-count="3">
+              <button onClick="{{m.pick}}" style="border: 0; border-radius: 6px; padding: 6px 10px; background: {{m.bg}}; color: {{m.fg}}">{{m.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 16px; flex: 1">
+          <div class="num" style="width: 44px; display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: #8B95A3; text-align: right; height: 240px"><span>{{yTop}}</span><span>{{yMid}}</span><span>{{yBot}}</span></div>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+            <div style="position: relative; height: 240px; border-bottom: 1px solid #3A4350">
+              <div style="position: absolute; inset: 0; display: flex; gap: 10px; padding: 0 10px">
+                <sc-for list="{{bars}}" as="b" hint-placeholder-count="9">
+                  <div style="flex: 1; position: relative">
+                    <span style="position: absolute; left: 18%; right: 18%; top: {{b.top}}; height: {{b.h}}; background: {{b.color}}; border-radius: 3px"></span>
+                  </div>
+                </sc-for>
+              </div>
+              <svg viewBox="0 0 900 240" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 240px" aria-hidden="true">
+                <line x1="0" x2="900" y1="{{zeroY}}" y2="{{zeroY}}" stroke="#3A4350"></line>
+                <line x1="0" x2="900" y1="{{lgY}}" y2="{{lgY}}" stroke="#B4BCC8" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"></line>
+                <path d="{{bandD}}" fill="#E6EAF0" fill-opacity="0.10"></path>
+                <path d="{{rollD}}" fill="none" stroke="#E6EAF0" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>
+              </svg>
+            </div>
+            <div style="display: flex; gap: 10px; padding: 0 10px">
+              <sc-for list="{{bars}}" as="b" hint-placeholder-count="9">
+                <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px">
+                  <span class="num" style="color: #E6EAF0">{{b.valTxt}}</span>
+                  <span style="color: #9AA4B2">W{{b.wk}} {{b.opp}}</span>
+                  <span title="Opponent defense rank" style="width: 100%; height: 6px; border-radius: 3px; background: {{b.oppColor}}"></span>
+                  <span class="num" style="color: #8B95A3">D#{{b.rank}}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+        <p style="margin: 10px 0 0; font-size: 11px; color: #8B95A3">Strip under each game = opponent defense (by EPA/play allowed): darker = tougher defense. D#1 = best.</p>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: stretch">
+      <section style="flex: 2 1 560px; min-width: 0; background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Splits: EPA / dropback</h2>
+        <p style="margin: 3px 0 16px; color: #9AA4B2; font-size: 12px">Dot = Ames, whisker = 95% CI, dashed line = league QB average in the same split. Faded = fewer than 75 dropbacks.</p>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 28px">
+          <sc-for list="{{splits}}" as="g" hint-placeholder-count="4">
+            <div>
+              <h3 style="margin: 0 0 8px; font-size: 12px; font-weight: 500; color: #9AA4B2; text-transform: uppercase; letter-spacing: .06em">{{g.title}}</h3>
+              <div style="display: flex; flex-direction: column; gap: 8px">
+                <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+                  <div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 52px; gap: 10px; align-items: center; font-size: 12px; opacity: {{r.op}}">
+                    <span>{{r.label}}</span>
+                    <span style="position: relative; height: 18px">
+                      <span style="position: absolute; left: 0; right: 0; top: 8px; height: 2px; background: #232A33"></span>
+                      <span style="position: absolute; top: 0; bottom: 0; left: {{r.lg}}; border-left: 1px dashed #8B95A3"></span>
+                      <span style="position: absolute; top: 8px; height: 2px; left: {{r.lo}}; width: {{r.ciw}}; background: #5AA9FF; opacity: 0.55"></span>
+                      <span style="position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; left: {{r.x}}; background: #5AA9FF; box-shadow: 0 0 0 2px #161B22"></span>
+                    </span>
+                    <span class="num" style="text-align: right">{{r.v}} <span style="color: #8B95A3">n{{r.n}}</span></span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div class="num" style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 52px; gap: 10px; margin-top: 10px; font-size: 10px; color: #8B95A3"><span></span><span style="display: flex; justify-content: space-between"><span>−0.30</span><span>0</span><span>+0.40</span></span><span></span></div>
+      </section>
+
+      <section style="flex: 1 1 360px; min-width: 0; background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Throw map</h2>
+        <p style="margin: 3px 0 14px; color: #9AA4B2; font-size: 12px">Attempts by direction × air yards. Color = EPA / attempt.</p>
+        <div style="display: grid; grid-template-columns: 58px repeat(3, minmax(0, 1fr)); gap: 4px; font-size: 12px">
+          <span></span><span style="text-align: center; color: #9AA4B2">Left</span><span style="text-align: center; color: #9AA4B2">Middle</span><span style="text-align: center; color: #9AA4B2">Right</span>
+          <sc-for list="{{tmap}}" as="c" hint-placeholder-count="16">
+            <sc-if value="{{c.isLabel}}" hint-placeholder-val="{{ false }}">
+              <span style="display: flex; align-items: center; color: #9AA4B2; font-size: 11px">{{c.label}}</span>
+            </sc-if>
+            <sc-if value="{{c.isCell}}" hint-placeholder-val="{{ true }}">
+              <div style="height: 62px; border-radius: 6px; background: {{c.bg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+                <span class="num" style="font-weight: 600; font-size: 14px">{{c.epa}}</span>
+                <span class="num" style="font-size: 11px; color: #D5DBE3">{{c.att}} att</span>
+              </div>
+            </sc-if>
+          </sc-for>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; font-size: 11px; color: #9AA4B2" class="num">
+          <span>−0.4</span><span style="width: 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #E8668F, #2A2F37, #36C5A3)"></span><span>+0.6</span>
+        </div>
+        <p style="margin: 12px 0 0; font-size: 11px; color: #8B95A3; text-align: center">Line of scrimmage ↓ · from nflverse pass_location + air_yards</p>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1360}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { metric: 'epa' }; }
+  renderVals() {
+    var self = this, metric = this.state.metric;
+    var P = [['EPA / dropback','+0.09',71,true],['Success rate','47.8%',64,false],['CPOE','+1.6',66,true],['aDOT','8.0',55,false],['Deep attempt rate (20+)','11.2%',61,false],['Sack rate','7.9%',28,false],['INT rate','2.1%',52,false],['Avg time to throw (NGS)','2.71s',47,false],['Scramble EPA / play','+0.38',80,true],['3rd-down conv. vs exp.','+4.1%',74,true]];
+    function pc(p) { var a = Math.abs(p - 50) / 50; return p >= 50 ? 'rgba(90,169,255,' + (0.35 + a * 0.65).toFixed(2) + ')' : 'rgba(245,158,75,' + (0.35 + a * 0.65).toFixed(2) + ')'; }
+    var pct = P.map(function (r) { return { label: r[0], val: r[1], p: r[2], w: r[2] + '%', color: pc(r[2]), tc: r[2] >= 50 ? '#7DBBFF' : '#F7B371', modeled: r[3] }; });
+    var opp = ['MNT','OWL','HAR','CAP','WOL','SAB','FOX','PIK','BIS'], rank = [18,3,27,12,30,6,21,9,24], db = [38,44,35,40,36,47,39,42,41];
+    var M = {
+      epa: { label: 'EPA / dropback', v: [0.05,-0.12,0.18,0.09,0.31,-0.04,0.14,0.02,0.21], lo: -0.4, hi: 0.6, lg: 0.03, sd: 1.5, f: function (x) { return (x > 0 ? '+' : '') + x.toFixed(2); } },
+      cpoe: { label: 'CPOE', v: [1.2,-4.1,3.8,0.6,6.2,-1.5,2.9,-0.3,4.4], lo: -15, hi: 15, lg: 0, sd: 45, f: function (x) { return (x > 0 ? '+' : '') + x.toFixed(1); } },
+      adot: { label: 'aDOT', v: [7.9,8.6,7.1,8.2,9.4,6.8,8.0,7.5,8.8], lo: 4, hi: 12, lg: 7.8, sd: 9, f: function (x) { return x.toFixed(1); } }
+    };
+    var m = M[metric];
+    var metrics = [['epa','EPA / db'],['cpoe','CPOE'],['adot','aDOT']].map(function (a) { var on = a[0] === metric; return { label: a[1], bg: on ? '#E6EAF0' : 'transparent', fg: on ? '#0E1116' : '#B4BCC8', pick: function () { self.setState({ metric: a[0] }); } }; });
+    function y(v) { return (m.hi - v) / (m.hi - m.lo) * 240; }
+    var base = m.lo < 0 ? 0 : m.lo, zeroY = y(base);
+    var bars = m.v.map(function (v, i) {
+      var t = Math.min(y(v), zeroY), h = Math.abs(y(v) - zeroY);
+      var a = 1 - (rank[i] - 1) / 31;
+      return { top: (t / 240 * 100).toFixed(1) + '%', h: (Math.max(h, 2) / 240 * 100).toFixed(1) + '%', color: v >= m.lg ? 'rgba(90,169,255,0.55)' : 'rgba(245,158,75,0.55)', valTxt: m.f(v), wk: i + 1, opp: opp[i], rank: rank[i], oppColor: 'rgba(230,234,240,' + (0.12 + a * 0.75).toFixed(2) + ')' };
+    });
+    var roll = [], up = [], dn = [];
+    m.v.forEach(function (v, i) {
+      var s = Math.max(0, i - 2), w = m.v.slice(s, i + 1), n = db.slice(s, i + 1).reduce(function (a, b) { return a + b; }, 0);
+      var mean = w.reduce(function (a, b) { return a + b; }, 0) / w.length, ci = 1.96 * m.sd / Math.sqrt(n);
+      var x = (i + 0.5) / 9 * 900; roll.push([x, y(mean)]); up.push([x, y(mean + ci)]); dn.push([x, y(mean - ci)]);
+    });
+    function path(a) { return a.map(function (p, j) { return (j ? 'L' : 'M') + p[0].toFixed(1) + ' ' + Math.max(0, Math.min(240, p[1])).toFixed(1); }).join(' '); }
+    var bandD = path(up) + ' ' + path(dn.slice().reverse()).replace('M', 'L') + ' Z';
+    function sx(v) { return ((v + 0.3) / 0.7 * 100).toFixed(1) + '%'; }
+    function srow(label, v, n, lg) { var ci = 1.96 * 1.5 / Math.sqrt(n), lo = Math.max(-0.3, v - ci), hi = Math.min(0.4, v + ci); return { label: label, v: (v > 0 ? '+' : '') + v.toFixed(2), n: n, x: sx(v), lg: sx(lg), lo: sx(lo), ciw: ((hi - lo) / 0.7 * 100).toFixed(1) + '%', op: n < 75 ? 0.5 : 1 }; }
+    var splits = [
+      { title: 'Score state', rows: [srow('Trailing 8+', 0.15, 96, 0.08), srow('Within 7', 0.07, 218, 0.03), srow('Leading 8+', 0.02, 48, -0.02)] },
+      { title: 'Down', rows: [srow('1st', 0.12, 141, 0.06), srow('2nd', 0.05, 128, 0.02), srow('3rd / 4th', 0.10, 93, -0.01)] },
+      { title: 'Quarter', rows: [srow('Q1', 0.04, 82, 0.04), srow('Q2', 0.13, 101, 0.06), srow('Q3', 0.01, 84, 0.02), srow('Q4 / OT', 0.17, 95, 0.01)] },
+      { title: 'Formation', rows: [srow('Shotgun', 0.10, 298, 0.04), srow('Under center', 0.05, 64, 0.05)] }
+    ];
+    var T = [['20+ yds', [[14,0.42],[6,0.71],[18,0.18]]], ['10–19', [[31,0.33],[29,0.26],[37,0.21]]], ['0–9', [[52,0.05],[41,0.12],[58,-0.02]]], ['Behind', [[19,-0.11],[5,-0.20],[22,-0.08]]]];
+    var tmap = [];
+    T.forEach(function (r) {
+      tmap.push({ isLabel: true, isCell: false, label: r[0] });
+      r[1].forEach(function (c) { var e = c[1], a = Math.min(Math.abs(e) / (e >= 0 ? 0.6 : 0.4), 1); tmap.push({ isLabel: false, isCell: true, epa: (e > 0 ? '+' : '') + e.toFixed(2), att: c[0], bg: e >= 0 ? 'rgba(54,197,163,' + (0.15 + a * 0.7).toFixed(2) + ')' : 'rgba(232,102,143,' + (0.15 + a * 0.7).toFixed(2) + ')' }); });
+    });
+    return { pct: pct, metrics: metrics, bars: bars, zeroY: zeroY, lgY: y(m.lg), rollD: path(roll), bandD: bandD, yTop: m.f(m.hi), yMid: m.f((m.hi + m.lo) / 2), yBot: m.f(m.lo), splits: splits, tmap: tmap };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# StatHound — Design Doc (v0.1, draft for critique)
+# StatHound — Design Doc (v0.2)
 
 > A data-first NFL + NBA stats explorer built on free box score and play-by-play (PBP) data.
 > It has visual dashboards, advanced metrics and game-clock time series, and every number comes with context.
@@ -15,6 +15,18 @@
 | "Advanced analytics" | Many "advanced" stats are **model outputs** (EPA, WP, xFG%), not counted facts. Since the app is meant to stay objective, **label modeled stats as modeled** and show where each one comes from. |
 | "Focus on data, not subjective info" | Yes. But raw numbers without context mislead in their own way. Every stat ships with **rank, percentile, league baseline, sample size and a per-unit normalization.** That is the main way StatHound differs from a box score site. |
 | "Free data" | Free doesn't mean licensed for any use. Some sources are open-licensed GitHub releases. Others are unofficial endpoints that block cloud IPs or forbid scraping. **Personal tool vs. public app changes the architecture.** I need your answer (see §11). |
+
+## Decisions so far (2026-12-11)
+
+| # | Question | Decision | What it changes |
+|---|---|---|---|
+| 1 | Audience | Personal tool. Maybe shared free with a few friends later. | Licensing risk is low (still attribute nflverse). **No server is needed:** static site + in-browser DuckDB (§3). Friends-only access through a free login gate. |
+| 2 | Freshness | Day-old data is fine. | One nightly batch job. Live data stays out of scope. |
+| 3 | History | ~5 seasons for v1. | NFL 2021–2026: small enough to query in the browser. |
+| 4 | Front end | React/TS, pending the requirements and cost review in §12. | See §12: software and hosting are $0. Your time is the real cost. |
+| 5 | Sport order | **NFL first.** NBA starts only once the NFL app has proved itself. | The NBA data spike moves out of Phase 0 into the start of Phase 2. Phase 1 builds everything on nflverse. |
+
+Mockups (NFL Game, Player, Team, Explorer): https://claude.ai/artifact/9HmFuf5pSuyHRYdbu1yG8w (all data on them is fictional).
 
 ---
 
@@ -56,32 +68,38 @@ Each source uses different player and team ids (gsis_id, NBA personId, ESPN id, 
 
 ---
 
-## 3. Architecture
+## 3. Architecture (revised for "personal + friends")
+
+Your answers make a server unnecessary. The data is small, refreshes once a day, and has a handful of users. Ship it as a **static site that queries Parquet files in the browser with DuckDB-WASM.**
 
 ```
- ┌───────────── ingest (batch, nightly) ─────────────┐
- │ Python jobs: nflreadpy · nba_api/cdn · hoopR files │
- │   → raw/ (immutable parquet, per source/season)    │
- └───────────────────────┬────────────────────────────┘
-                         ▼
- ┌──────────── transform (dbt-duckdb or plain SQL) ──────────┐
- │ staged → canonical events → derived:                       │
- │  possessions, lineups/stints, game-state snapshots,        │
- │  garbage-time flags, per-game & per-situation aggregates   │
- └───────────────────────┬────────────────────────────────────┘
-                         ▼
-          DuckDB file + partitioned parquet (the "warehouse")
-                         ▼
-     API (FastAPI): metric registry → SQL generator → cache
-                         ▼
-     Web (React + TypeScript; Vega-Lite/Observable Plot + D3 for custom)
+ GitHub Actions (nightly, ~5 min)
+ ┌──────────────────────────────────────────────────────────────┐
+ │ Python: nflreadpy → raw parquet (pbp, rosters, schedules,     │
+ │         NGS, snap counts)                                     │
+ │ DuckDB SQL transforms → derived tables:                       │
+ │   pbp_slim (≈80 cols, partitioned season/week)                │
+ │   player_game, team_game, player_situation aggregates         │
+ │   drives, game_state snapshots, garbage-time flags            │
+ │ metric registry YAML → generated TS + SQL fragments + tests   │
+ └──────────────────────────┬───────────────────────────────────┘
+                            ▼
+        Parquet files on Cloudflare R2 (or in the site bundle)
+                            ▼
+ Static React + TypeScript app (Cloudflare Pages / GitHub Pages)
+   DuckDB-WASM in a Web Worker → SQL over HTTP range reads
+   Charts: Observable Plot for standard charts, D3 for custom ones
+   (WP worm, drive chart, beeswarm)
 ```
 
-**Why this stack:**
-- **DuckDB + Parquet:** the data is small enough. NFL PBP for all seasons is ~1.3M rows; one NBA season is ~600k events. DuckDB scans it in milliseconds on a laptop. Postgres isn't needed until there are multiple users.
-- **Batch, not streaming:** matches how the free data actually updates.
-- **A server-side API instead of shipping parquet to the browser (DuckDB-WASM):** WASM looks appealing and is worth considering if this stays a single-user tool. But a server keeps the metric logic in one place and lets you add heavy derived tables (lineups, RAPM) later.
-- **Not Streamlit/Dash for the real app:** they work for a two-week prototype. They don't handle linked brushing across charts, scrubbable timelines, or fast interactions with many filters, and those are the core experience here. Prototype in notebooks or Streamlit to *validate metrics*, then build the real UI in React.
+**Why:**
+- **$0 to run, nothing to operate.** No server to patch or keep running.
+- **Fast filtering.** After the first load, every filter change is a local SQL query, typically well under 100 ms on aggregate tables.
+- **Small payloads.** Most screens read pre-aggregated tables (a few MB). The Game view reads one game's plays (~180 rows) from a week-partitioned file. Parquet column pruning plus HTTP range requests mean the browser downloads only the columns and row groups a query touches.
+- **The metric registry is still the single source of truth.** It compiles to TypeScript and SQL at build time, and the same SQL runs in CI tests against official box score totals.
+- **Escape hatch:** if NBA lineups, RAPM or heavy queries outgrow the browser, add a small FastAPI + DuckDB server (§12, option B) behind the same query interface. The UI doesn't change.
+
+**Still true:** batch, not streaming. Use Streamlit or notebooks only to validate metrics in Phase 0, not for the real UI.
 
 ---
 
@@ -246,9 +264,10 @@ Presets ("Clutch", "Red zone", "3rd & long", "Non-garbage", "Last 10 games") cov
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **0. Spike (1–2 wks)** | Pull 1 season each of nflverse PBP and NBA PBP. Prove NBA lineup reconstruction. Build the id crosswalk. Validate box totals against official box scores. | NBA lineup coverage ≥ 98%; reconstructed box scores match official ones on ≥ 99% of player-games. |
-| **1. NFL MVP** | Warehouse, metric registry (~25 NFL metrics), Game view (flow + drive chart + scrubber), Player view, Explorer. Garbage-time filter. | Answers 10 benchmark questions (below) in ≤ 3 clicks each. |
-| **2. NBA MVP** | NBA events/possessions/stints, shot charts, stint chart, lineups, on/off. | Same benchmark, NBA edition. |
+| **0. Foundation (1–2 wks)** | nflverse pull for 2021–2026, pbp_slim + aggregates, metric registry with ~10 metrics, validation tests against official team and player totals. Notebook charts only. | Counted stats match official box scores on ≥ 99% of player-games. EPA/CPOE match nflverse aggregates exactly. |
+| **1. NFL MVP** | Static React app with DuckDB-WASM. Game view (WP flow, drive chart, box score scrubber), Player view, Team view, Explorer. ~25 metrics, garbage-time filter, URL state. | Answers the 5 NFL benchmark questions (below) in ≤ 3 clicks. You actually use it for a month of the season. |
+| **1.5 Share** | Deploy to Cloudflare Pages with Cloudflare Access (friends' emails), nightly Action, attribution page. | A friend can open it on a laptop without help. |
+| **2. NBA** | *Starts with* a 1–2 week data spike (lineup reconstruction ≥ 98% of possessions). Then events/possessions/stints, shot charts, stint chart, lineups, on/off. Decide whether this phase needs option B. | Same benchmark, NBA edition. |
 | **3. Depth** | NBA WP model, xFG%, RAPM, Compare view, opponent adjustments, alerts ("player X's 10-game TS% is in the 95th percentile"). | Calibration plots published for every model. |
 | **4. Freshness** | Near-live refresh during games (polling), if the data sources allow it. | |
 
@@ -278,11 +297,52 @@ Presets ("Clutch", "Red zone", "3rd & long", "Non-garbage", "Last 10 games") cov
 
 ---
 
-## 11. Open questions for you (your answers change the design)
+## 11. Open questions (remaining)
 
-1. **Audience:** just you (and friends), or a public app? This decides licensing, hosting, and whether DuckDB-WASM/static hosting is enough.
-2. **History depth:** NFL goes back to 1999 for nearly free, but NBA quality drops in older seasons. Is the last ~5 seasons enough for v1?
-3. **Live:** is next-morning data acceptable for v1? (I strongly recommend yes.)
-4. **Platform:** desktop web first? These charts need room. Mobile should be a read-only summary, not the full Explorer.
-5. **Your stack comfort:** Python for data is a given. Are you OK with React/TS for the front end, or do you want a Python-only UI and accept its interaction limits?
-6. **Which sport first?** I recommend NFL first for data reliability, with the NBA spike running in parallel. If NBA is what you care about most, we flip the order and accept more risk up front.
+1. **Platform:** I've assumed desktop web first. The mockups work on narrow screens, but the Explorer is a desktop tool. OK?
+2. **Teams/players you follow:** pinning favorites gives the Home screen something to lead with. Want that in v1?
+3. **Mockup feedback:** which views or charts earn their place, and which would you cut?
+
+---
+
+## 12. Front end: React + TypeScript requirements and cost
+
+### What you need
+
+| Item | Choice | Cost |
+|---|---|---|
+| Runtime / package manager | Node.js 22 LTS, pnpm (or npm) | Free |
+| Build tooling | Vite, TypeScript | Free (MIT) |
+| UI | React 19, TanStack Router (URL state), TanStack Table | Free (MIT) |
+| Charts | Observable Plot for standard charts, D3 for the custom ones | Free (ISC) |
+| Data in browser | `@duckdb/duckdb-wasm` | Free (MIT) |
+| Styling | Plain CSS variables or Tailwind | Free |
+| Tests | Vitest (logic), Playwright (screens) | Free |
+| Data pipeline | Python 3.12, `nflreadpy`, `duckdb`, `pyarrow` | Free |
+| Editor | VS Code (or any editor) | Free |
+| Machine | Any laptop with 8 GB RAM (16 GB is more comfortable) | What you already have |
+
+**Skills:** modern JavaScript/TypeScript, React components and hooks, and basic SQL. The SQL matters most, and you likely have it as a data person. If you're new to React, expect roughly 3–6 weeks of part-time ramp-up. Working with Claude Code shortens that a lot, but you still need to read and judge the code.
+
+### Running cost
+
+| Scenario | Setup | Monthly cost |
+|---|---|---|
+| **Just you** | `pnpm dev` on your laptop. Nightly data via a local cron job or GitHub Actions. | **$0** |
+| **You + friends (recommended, option A)** | Cloudflare Pages (static hosting) + R2 for Parquet (10 GB free, no egress fees) + Cloudflare Access to limit sign-in to your friends' emails (free tier covers up to 50 users) + GitHub Actions nightly (~150 of the 2,000 free private-repo minutes per month). | **$0** (+ optional domain ≈ $10–15/yr) |
+| **Option B: add an API server** (only if NBA lineups/RAPM need it) | FastAPI + DuckDB on a small VPS (Hetzner, DigitalOcean) or Fly.io | ≈ $5–7/mo + you maintain a server |
+
+Prices and free-tier limits are as I last knew them. Check them before you deploy.
+
+**Real cost = your time.** Rough estimate for the NFL MVP: 8–12 weekends part-time with Claude Code doing most of the typing, with Phase 0 (data + metric validation) taking about a quarter of that.
+
+### Python-only alternative (for comparison)
+
+| | React/TS (recommended) | Streamlit / Dash |
+|---|---|---|
+| Learning curve | Higher | Low if you know Python |
+| Linked brushing, scrubber, beeswarm hover | Natural | Awkward; whole-script reruns make it laggy |
+| Hosting for friends | Free static hosting | Streamlit Community Cloud is free but built around public apps; private sharing is limited. Otherwise you need a server ($5–7/mo). |
+| Fit for these mockups | Full | About 60%. The Game view's linked interactions suffer most. |
+
+**Recommendation:** React/TS for the app, plus Python notebooks for metric validation in Phase 0. If React feels like too much after a weekend's trial, fall back to Dash rather than Streamlit, because Dash's callbacks handle linked charts better.

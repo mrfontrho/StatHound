@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StatHound · Team view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#9AA4B2;text-decoration:none}a:hover{color:#E6EAF0}
+.num{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+button{font-family:inherit;cursor:pointer}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th,.t td{padding:8px 10px;border-bottom:1px solid #262D36;text-align:left}
+.t thead th{color:#9AA4B2;font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 14px 28px; border-bottom: 1px solid #262D36; background: #12161C">
+    <div style="display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="14" width="4" height="10" rx="1" fill="#5AA9FF"></rect><rect x="9" y="8" width="4" height="16" rx="1" fill="#E6EAF0"></rect><rect x="16" y="3" width="4" height="21" rx="1" fill="#F59E4B"></rect></svg>
+      StatHound
+    </div>
+    <nav style="display: flex; gap: 4px; flex-wrap: wrap">
+      <a href="Main.dc.html" style="padding: 8px 12px; border-radius: 6px">Games</a>
+      <a href="Player.dc.html" style="padding: 8px 12px; border-radius: 6px">Players</a>
+      <a href="Team.dc.html" style="padding: 8px 12px; border-radius: 6px; background: #1E252E; color: #E6EAF0">Teams</a>
+      <a href="Explorer.dc.html" style="padding: 8px 12px; border-radius: 6px">Explorer</a>
+    </nav>
+    <span style="margin-left: auto; padding: 5px 10px; border-radius: 999px; border: 1px dashed #4A5361; color: #B4BCC8; font-size: 12px">Illustrative sample data · fictional teams</span>
+  </header>
+
+  <main style="max-width: 1384px; margin: 0 auto; padding: 22px 28px 40px; display: flex; flex-direction: column; gap: 18px">
+    <section style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 700">Kestrels</h1>
+        <p style="margin: 4px 0 0; color: #9AA4B2">6–3 · Net EPA/play <span class="num" style="color: #E6EAF0">+0.06</span> (8th) · Pythagorean wins <span class="num" style="color: #E6EAF0">5.4</span> (record above expected by 0.6)</p>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px">
+        <span style="padding: 6px 11px; border-radius: 999px; background: #1E252E; border: 1px solid #2E3640">Season: 2026 REG</span>
+        <span style="padding: 6px 11px; border-radius: 999px; background: #1E252E; border: 1px solid #2E3640">Garbage time: excluded</span>
+        <span style="padding: 6px 11px; border-radius: 999px; border: 1px dashed #4A5361; color: #9AA4B2">+ Filter</span>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: stretch">
+      <section style="flex: 3 1 620px; min-width: 0; background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px">
+          <div>
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">League landscape</h2>
+            <p style="margin: 3px 0 0; color: #9AA4B2; font-size: 12px">Offense EPA/play (→ better) vs defense EPA/play allowed (↑ better). Diagonals = equal net EPA.</p>
+          </div>
+          <div role="group" aria-label="Trend" style="display: flex; background: #0E1116; border: 1px solid #2E3640; border-radius: 8px; padding: 3px; gap: 2px; font-size: 12px">
+            <sc-for list="{{modes}}" as="m" hint-placeholder-count="2">
+              <button onClick="{{m.pick}}" style="border: 0; border-radius: 6px; padding: 6px 10px; background: {{m.bg}}; color: {{m.fg}}">{{m.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <div style="width: 18px; display: flex; align-items: center; justify-content: center"><span style="transform: rotate(-90deg); white-space: nowrap; font-size: 11px; color: #9AA4B2">Defense ↑ better</span></div>
+          <div style="flex: 1; min-width: 0">
+            <div style="position: relative; height: 460px; background: #12171E; border-radius: 8px; overflow: hidden">
+              <span style="position: absolute; right: 8px; top: 6px; font-size: 11px; color: #5FD3B5">Good O · Good D</span>
+              <span style="position: absolute; left: 8px; top: 6px; font-size: 11px; color: #8B95A3">Good D only</span>
+              <span style="position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #F08FAE">Bad O · Bad D</span>
+              <span style="position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: #8B95A3">Good O only</span>
+              <svg viewBox="0 0 1000 460" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%" aria-hidden="true">
+                <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#B4BCC8"></path></marker></defs>
+                <path d="{{diagD}}" stroke="#262D36" stroke-width="1" fill="none" vector-effect="non-scaling-stroke"></path>
+                <line x1="500" y1="0" x2="500" y2="460" stroke="#3A4350" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></line>
+                <line x1="0" y1="230" x2="1000" y2="230" stroke="#3A4350" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></line>
+                <path d="{{arrowD}}" stroke="#B4BCC8" stroke-opacity="0.7" stroke-width="1.5" fill="none" vector-effect="non-scaling-stroke" marker-end="url(#ah)"></path>
+              </svg>
+              <sc-for list="{{teams}}" as="t" hint-placeholder-count="32">
+                <div style="position: absolute; left: {{t.x}}; top: {{t.y}}; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px">
+                  <span style="width: {{t.s}}; height: {{t.s}}; border-radius: 50%; background: {{t.c}}; box-shadow: 0 0 0 2px #12171E"></span>
+                  <span style="font-size: 10px; color: {{t.lc}}; font-weight: {{t.fw}}">{{t.code}}</span>
+                </div>
+              </sc-for>
+            </div>
+            <div class="num" style="display: flex; justify-content: space-between; font-size: 11px; color: #8B95A3; margin-top: 6px"><span>−0.20</span><span>Offense EPA / play →</span><span>+0.20</span></div>
+          </div>
+        </div>
+        <p style="margin: 10px 0 0; font-size: 11px; color: #8B95A3">{{modeNote}}</p>
+      </section>
+
+      <section style="flex: 2 1 400px; min-width: 0; background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Pass rate over expected</h2>
+        <p style="margin: 3px 0 14px; color: #9AA4B2; font-size: 12px">PROE by down × yards to go, non-garbage, neutral script (WP 20–80%). Blue = passes more than the xpass model expects.</p>
+        <div style="display: grid; grid-template-columns: 52px repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 12px">
+          <span></span><span style="text-align: center; color: #9AA4B2">1–2</span><span style="text-align: center; color: #9AA4B2">3–6</span><span style="text-align: center; color: #9AA4B2">7–10</span><span style="text-align: center; color: #9AA4B2">11+</span>
+          <sc-for list="{{proe}}" as="c" hint-placeholder-count="15">
+            <sc-if value="{{c.isLabel}}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; color: #9AA4B2">{{c.label}}</span></sc-if>
+            <sc-if value="{{c.isCell}}" hint-placeholder-val="{{ true }}">
+              <div style="height: 64px; border-radius: 6px; background: {{c.bg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+                <span class="num" style="font-weight: 600; font-size: 15px">{{c.v}}</span>
+                <span class="num" style="font-size: 10px; color: #D5DBE3">n{{c.n}}</span>
+              </div>
+            </sc-if>
+          </sc-for>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; font-size: 11px; color: #9AA4B2" class="num"><span>Run −15%</span><span style="width: 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #F59E4B, #2A2F37, #5AA9FF)"></span><span>Pass +15%</span></div>
+        <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #262D36; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <div><div style="font-size: 11px; color: #9AA4B2">Overall PROE</div><div class="num" style="font-size: 22px; font-weight: 600; color: #7DBBFF">+3.8%</div><div style="font-size: 11px; color: #8B95A3">7th most pass-heavy</div></div>
+          <div><div style="font-size: 11px; color: #9AA4B2">4th-down go rate vs exp.</div><div class="num" style="font-size: 22px; font-weight: 600">+9.0%</div><div style="font-size: 11px; color: #8B95A3">11 of 17 go-recommended</div></div>
+        </div>
+      </section>
+    </div>
+
+    <section style="background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 18px 20px">
+      <h2 style="margin: 0 0 12px; font-size: 16px; font-weight: 600">Profile vs league</h2>
+      <div style="overflow-x: auto">
+        <table class="t" style="min-width: 760px">
+          <thead><tr>
+            <th scope="col" style="width: 30%">Metric</th><th scope="col" style="width: 14%; text-align: right">Kestrels</th><th scope="col" style="width: 12%; text-align: right">Rank</th><th scope="col" style="width: 14%; text-align: right">League avg</th><th scope="col" style="width: 30%">Percentile</th>
+          </tr></thead>
+          <tbody>
+            <tr><th scope="row" style="font-weight: 500">Offense EPA / play</th><td class="num" style="text-align: right">+0.08</td><td class="num" style="text-align: right">6th</td><td class="num" style="text-align: right; color: #9AA4B2">0.00</td><td><div style="height: 8px; border-radius: 4px; background: #1C222A"><div style="width: 84%; height: 8px; border-radius: 4px; background: #5AA9FF"></div></div></td></tr>
+            <tr><th scope="row" style="font-weight: 500">Defense EPA / play allowed</th><td class="num" style="text-align: right">+0.02</td><td class="num" style="text-align: right">19th</td><td class="num" style="text-align: right; color: #9AA4B2">0.00</td><td><div style="height: 8px; border-radius: 4px; background: #1C222A"><div style="width: 42%; height: 8px; border-radius: 4px; background: #F59E4B"></div></div></td></tr>
+            <tr><th scope="row" style="font-weight: 500">Offense success rate</th><td class="num" style="text-align: right">46.9%</td><td class="num" style="text-align: right">8th</td><td class="num" style="text-align: right; color: #9AA4B2">44.1%</td><td><div style="height: 8px; border-radius: 4px; background: #1C222A"><div style="width: 77%; height: 8px; border-radius: 4px; background: #5AA9FF"></div></div></td></tr>
+            <tr><th scope="row" style="font-weight: 500">Early-down pass rate (neutral)</th><td class="num" style="text-align: right">58.2%</td><td class="num" style="text-align: right">5th</td><td class="num" style="text-align: right; color: #9AA4B2">53.0%</td><td><div style="height: 8px; border-radius: 4px; background: #1C222A"><div style="width: 87%; height: 8px; border-radius: 4px; background: #8B95A3"></div></div></td></tr>
+            <tr><th scope="row" style="font-weight: 500">Explosive play rate</th><td class="num" style="text-align: right">10.4%</td><td class="num" style="text-align: right">10th</td><td class="num" style="text-align: right; color: #9AA4B2">9.1%</td><td><div style="height: 8px; border-radius: 4px; background: #1C222A"><div style="width: 71%; height: 8px; border-radius: 4px; background: #5AA9FF"></div></div></td></tr>
+            <tr><th scope="row" style="font-weight: 500">Points / drive</th><td class="num" style="text-align: right">2.31</td><td class="num" style="text-align: right">9th</td><td class="num" style="text-align: right; color: #9AA4B2">1.98</td><td><div style="height: 8px; border-radius: 4px; background: #1C222A"><div style="width: 74%; height: 8px; border-radius: 4px; background: #5AA9FF"></div></div></td></tr>
+            <tr><th scope="row" style="font-weight: 500">Red-zone TD rate</th><td class="num" style="text-align: right">51.4%</td><td class="num" style="text-align: right">22nd</td><td class="num" style="text-align: right; color: #9AA4B2">56.0%</td><td><div style="height: 8px; border-radius: 4px; background: #1C222A"><div style="width: 32%; height: 8px; border-radius: 4px; background: #F59E4B"></div></div></td></tr>
+            <tr><th scope="row" style="font-weight: 500">Avg starting field position</th><td class="num" style="text-align: right">Own 29.8</td><td class="num" style="text-align: right">12th</td><td class="num" style="text-align: right; color: #9AA4B2">Own 29.1</td><td><div style="height: 8px; border-radius: 4px; background: #1C222A"><div style="width: 64%; height: 8px; border-radius: 4px; background: #5AA9FF"></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin: 10px 0 0; font-size: 11px; color: #8B95A3">Grey bar = style stat (neither good nor bad), so it gets no good/bad color.</p>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1380}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mode: 'season' }; }
+  renderVals() {
+    var self = this, mode = this.state.mode;
+    var codes = ['KES','BIS','MNT','OWL','HAR','CAP','WOL','SAB','FOX','PIK','OTT','LYN','HRN','CRN','BAD','MOO','VIP','STG','ORC','ELK','YAK','IBX','KOD','GUL','PUM','SKY','TID','BLZ','BRK','QUA','RID','ANV'];
+    var seed = 11; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    function X(o) { return (o + 0.2) / 0.4 * 1000; } function Y(d) { return (d + 0.2) / 0.4 * 460; }
+    var arrows = [];
+    var teams = codes.map(function (c, i) {
+      var o = (rnd() - 0.5) * 0.3, d = (rnd() - 0.5) * 0.26;
+      if (c === 'KES') { o = 0.08; d = 0.02; } if (c === 'BIS') { o = -0.01; d = 0.07; }
+      var o4 = o + (rnd() - 0.5) * 0.12, d4 = d + (rnd() - 0.5) * 0.1;
+      if (c === 'KES') { o4 = 0.13; d4 = -0.03; }
+      var px = mode === 'season' ? o : o4, py = mode === 'season' ? d : d4;
+      if (mode === 'trend') arrows.push('M' + X(o).toFixed(1) + ' ' + Y(d).toFixed(1) + ' L' + X(o4).toFixed(1) + ' ' + Y(d4).toFixed(1));
+      var sel = c === 'KES', opp = c === 'BIS';
+      return { code: c, x: (X(px) / 10).toFixed(2) + '%', y: (Y(py) / 4.6).toFixed(2) + '%', s: sel ? '14px' : '9px', c: sel ? '#5AA9FF' : opp ? '#F59E4B' : '#6B7685', lc: sel ? '#E6EAF0' : '#9AA4B2', fw: sel ? 700 : 400 };
+    });
+    var diag = [];
+    for (var k = -0.3; k <= 0.31; k += 0.1) { diag.push('M' + X(-0.2 - 0.2 + k + 0.2).toFixed(1) + ' ' + Y(-0.2).toFixed(1) + ' L' + X(0.2 + k).toFixed(1) + ' ' + Y(0.2).toFixed(1)); }
+    var modes = [['season', 'Season'], ['trend', 'Last 4 games (arrows)']].map(function (a) { var on = a[0] === mode; return { label: a[1], bg: on ? '#E6EAF0' : 'transparent', fg: on ? '#0E1116' : '#B4BCC8', pick: function () { self.setState({ mode: a[0] }); } }; });
+    var R = [['1st', [[-6.1,22],[2.4,18],[5.2,141],[9.8,9]]], ['2nd', [[-8.4,19],[1.1,47],[6.9,52],[4.0,31]]], ['3rd', [[-11.2,24],[3.5,29],[2.2,25],[-1.8,17]]]];
+    var proe = [];
+    R.forEach(function (r) { proe.push({ isLabel: true, isCell: false, label: r[0] }); r[1].forEach(function (c) { var v = c[0], a = Math.min(Math.abs(v) / 15, 1); proe.push({ isLabel: false, isCell: true, v: (v > 0 ? '+' : '') + v.toFixed(1) + '%', n: c[1], bg: v >= 0 ? 'rgba(90,169,255,' + (0.15 + a * 0.7).toFixed(2) + ')' : 'rgba(245,158,75,' + (0.15 + a * 0.7).toFixed(2) + ')' }); }); });
+    return { teams: teams, modes: modes, arrowD: arrows.join(' ') || 'M0 0', diagD: diag.join(' '), proe: proe, modeNote: mode === 'season' ? 'Season to date, all 32 teams. Defense axis is flipped: allowing fewer EPA plots higher.' : 'Arrow runs from season position to last-4-games position. Short samples swing a lot: 4 games is about 250 plays per side.' };
+  }
+}
+</script>
+</body>
+</html>
