@@ -149,11 +149,11 @@ def test_player_box_quarters_and_plays():
         wk = [b[0] for b in d["box"]]
         assert wk == sorted(wk)
         for b, q in zip(d["box"], m["q"]):
-            assert len(b) == 29
+            assert len(b) == 30
             assert b[6] <= b[5] and b[18] <= b[17]  # completions <= attempts, catches <= targets
             if q is not None:
                 assert 4 <= len(q) <= 5
-                for i in range(5, 29):  # every play-by-play column; snaps (3, 4) exist only per game
+                for i in range(5, 30):  # every play-by-play column; snaps (3, 4) exist only per game
                     tol = 0.03 if i in (12, 16, 22, 27) else 0.51
                     assert abs(sum(r[i - 3] for r in q) - b[i]) <= tol, (p["id"], i)
         for x in m["plays"]:
@@ -176,3 +176,29 @@ def test_qb_scrambles_count_as_carries():
     for p in [p for p in idx if p["pos"] in ("WR", "TE")][:20]:
         m = json.loads((DATA / f"player/more/{p['id']}.json").read_text())
         assert not any(x[8] for x in m["plays"]), "only QBs scramble"
+
+
+def test_counts_match_official_player_stats():
+    """Box counts are graded like sportsbooks grade: they must match nflverse's official weekly player stats."""
+    import pandas as pd
+    import pytest
+    src = Path(__file__).resolve().parents[1] / ".raw" / f"stats_player_week_{json.loads((DATA / 'meta.json').read_text())['season']}.parquet"
+    if not src.exists():
+        pytest.skip("official player stats not downloaded")
+    ps = pd.read_parquet(src)
+    ps = ps[ps["season_type"] == "REG"].drop_duplicates(["player_id", "week"]).set_index(["player_id", "week"])
+    cols = {5: "attempts", 6: "completions", 7: "passing_yards", 8: "passing_tds", 9: "passing_interceptions", 13: "carries",
+            14: "rushing_yards", 15: "rushing_tds", 17: "targets", 18: "receptions", 19: "receiving_yards", 20: "receiving_tds"}
+    tot = ok = 0
+    for f in (DATA / "player").glob("*.json"):
+        d = json.loads(f.read_text())
+        for b in d["box"]:
+            k = (d["id"], int(b[0]))
+            if k not in ps.index:  # snap-count-only games (blockers): nothing to grade
+                assert not any(b[i] for i in cols), k
+                continue
+            r = ps.loc[k]
+            tot += 1
+            ok += all(int(b[i]) == int(r[c] or 0) for i, c in cols.items())
+    # known gaps: lateral yards and a few plays nflverse has no EPA for
+    assert ok / tot >= 0.99, (ok, tot)

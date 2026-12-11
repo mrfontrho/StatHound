@@ -503,7 +503,13 @@ class Builder:
             for _, g in self.sched[self.sched["week"] == self.upcoming_week].iterrows():
                 nxt[g["home_team"]] = (g["away_team"], True, g["game_id"], g["weekday"])
                 nxt[g["away_team"]] = (g["home_team"], False, g["game_id"], g["weekday"])
-        qlines, pmap = S.quarter_lines(self.plays, self.pg), S.play_map(self.plays)
+            # teams on bye: their next scheduled game, flagged so the card can say so
+            later = self.sched[(self.sched["week"] > self.upcoming_week) & self.sched["result"].isna()].sort_values("week")
+            for _, g in later.iterrows():
+                for t, o, h in ((g["home_team"], g["away_team"], True), (g["away_team"], g["home_team"], False)):
+                    if t not in nxt:
+                        nxt[t] = (o, h, g["game_id"], f"Week {int(g['week'])} · {g['weekday']}", True)
+        qlines, pmap = S.quarter_lines(self.plays, self.pg, self.pbp), S.play_map(self.plays)
         home_of = self.plays.groupby("game_id")["home_team"].first().to_dict()
         for pid, r in self.ps.iterrows():
             posn = r["position"]
@@ -523,9 +529,10 @@ class Builder:
                 sn, ts = gr.get("offense_snaps"), gr.get("team_snaps")
                 row = [int(gr["week"]), gr["defteam"], int(home_of.get(gr["game_id"]) == gr["posteam"]),
                        0 if pd.isna(sn) else int(sn), 0 if pd.isna(ts) else int(ts)]
-                for c in S.QCOLS[2:]:
-                    v = float(gr.get(c, 0) or 0)
-                    row.append(round(v, 2) if c.startswith("epa") or c == "cpoe_sum" else int(round(v)))
+                # game totals = the quarters summed (official counts: kneel-downs and spikes included)
+                for j in range(2, len(S.QCOLS)):
+                    v = sum(r[j] for r in qlines[(pid, gr["game_id"])])
+                    row.append(round(v, 2) if isinstance(v, float) else int(v))
                 box.append(row)
                 more_q.append(qlines.get((pid, gr["game_id"])))
                 plays_out += [[gi, *x] for x in pmap.get((pid, gr["game_id"]), [])]
@@ -551,28 +558,32 @@ class Builder:
                     c["delta"] = signed(c["diff"], dg) + (f" ± {2 * c['se']:.{dg}f}" if not pd.isna(c["se"]) else "")
                 c["prior"] = fmt(c["metric"], c["prior4"])
             log = []
+            bw = {int(x[0]): (x, more_q[i]) for i, x in enumerate(box)}
+            car_col = posn in ("WR", "TE") and sum(x[13] for x in box) >= 5
             for _, gr in d.sort_values("week", ascending=False).iterrows():
-                opp = gr["defteam"]
+                opp, (b, qq) = gr["defteam"], bw[int(gr["week"])]
+                snap = f"{round(100 * b[3] / b[4])}%" if b[4] else "–"
                 if posn == "QB":
-                    line = f"{int(gr['att'])} att · {int(gr['pass_yds'])} yds · {int(gr['pass_td'])} TD · {int(gr['ints'])} INT"
-                    cells = [int(gr['att']), int(gr['pass_yds']), int(gr['pass_td']), int(gr['ints'])]
+                    line = f"{b[5]} att · {b[7]} yds · {b[8]} TD · {b[9]} INT"
+                    cells = [b[5], b[7], b[8], b[9], snap]
                     e = gr["epa_db"] / gr["dropbacks"] if gr["dropbacks"] else None
                     drk = self.rd["pass_epa"].get(opp)
                 elif posn == "RB":
-                    line = f"{int(gr['carries'])} car · {int(gr['rush_yds'])} yds · {int(gr['targets'])} tgt · {int(gr['rec_yds'])} rec yds"
-                    cells = [int(gr['carries']), int(gr['rush_yds']), int(gr['targets']), int(gr['rec_yds'])]
+                    line = f"{b[13]} car · {b[14]} yds · {b[17]} tgt · {b[19]} rec yds"
+                    cells = [b[13], b[14], b[17], b[19], snap]
                     e = gr["epa_r"] / gr["carries"] if gr["carries"] else None
                     drk = self.rd["rush_epa"].get(opp)
                 else:
-                    td = int(gr["rec_td"])
-                    line = f"{int(gr['targets'])} tgt · {int(gr['rec'])} rec · {int(gr['rec_yds'])} yds" + (f" · {td} TD" if td else "")
-                    cells = [int(gr['targets']), int(gr['rec']), int(gr['rec_yds']), td]
+                    line = f"{b[17]} tgt · {b[18]} rec · {b[19]} yds" + (f" · {b[20]} TD" if b[20] else "")
+                    cells = [b[17], b[18], b[19], b[20]] + ([b[13]] if car_col else []) + [snap]
                     e = gr["epa_t"] / gr["targets"] if gr["targets"] else None
                     drk = self.rd["pass_epa"].get(opp)
-                log.append({"week": int(gr["week"]), "opp": opp, "line": line, "c": cells, "epa": e, "oppDefRank": drk, "oppTier": tier(33 - drk) if drk else "mid"})
+                log.append({"week": int(gr["week"]), "opp": opp, "line": line, "c": cells, "epa": e, "oppDefRank": drk,
+                            "oppTier": tier(33 - drk) if drk else "mid", "ot": bool(qq and len(qq) > 4)})
+            log_cols = LOG_COLS[posn] + (["Car"] if car_col else []) + ["Snap"]
             nx = None
             if r["team"] in nxt:
-                opp, home, gid, wd = nxt[r["team"]]
+                opp, home, gid, wd, *bye = nxt[r["team"]]
                 rows = []
                 orank, otext = self.opp_rank_for(posn, opp)
                 rows.append({"label": otext, "rank": orank})
@@ -586,7 +597,7 @@ class Builder:
                 for x in rows:
                     x["tier"] = tier(33 - x["rank"]) if x["rank"] is not None and not pd.isna(x["rank"]) else "mid"
                     x["rankTxt"] = ordinal(x["rank"])
-                nx = {"opp": opp, "home": home, "game_id": gid, "weekday": wd, "rows": rows}
+                nx = {"opp": opp, "home": home, "game_id": gid, "weekday": wd, "rows": rows, "bye": bool(bye)}
             unit = {"WR": "target", "TE": "target", "RB": "carry", "QB": "dropback"}[posn]
             if not hasattr(self, "lg_unit_epa"):
                 ef = self.eff
@@ -597,8 +608,10 @@ class Builder:
                    "games": int(r["games"]), "qualified": bool(r["qualified"]), "nQualified": r.get("n_qualified"),
                    "minSample": f"{P.MIN_SAMPLE[posn][1]} {P.MIN_SAMPLE[posn][0]}",
                    "seriesMetrics": [{"id": m, "label": BY_ID[m].label, "unit": BY_ID[m].unit, "polarity": BY_ID[m].polarity} for m in P.SERIES_METRICS[posn]],
-                   "weeks": weeks, "season": {m: r[m] for m in P.SERIES_METRICS[posn]}, "percentiles": pct, "change": change, "log": log, "logCols": LOG_COLS[posn], "next": nx, "epaUnit": unit,
-                   "lgEpa": round(self.lg_unit_epa[unit], 3), "throughWeek": self.through_week, "box": box}
+                   "weeks": weeks, "season": {m: r[m] for m in P.SERIES_METRICS[posn]}, "percentiles": pct, "change": change, "log": log, "logCols": log_cols, "next": nx, "epaUnit": unit,
+                   "lgEpa": round(self.lg_unit_epa[unit], 3), "throughWeek": self.through_week, "box": box,
+                   # current ranks of the defense unit he faces (1 = best), for the Stat lines opponent filter
+                   "oppRanks": {k: int(v) for k, v in self.rd["rush_epa" if posn == "RB" else "pass_epa"].items() if not pd.isna(v)}}
             write(self.out, f"player/{pid}.json", obj)
             if r["qualified"]:
                 table.setdefault(posn, []).append({

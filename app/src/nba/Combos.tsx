@@ -1,7 +1,7 @@
 import { useData } from '../lib'
 import { StatLines, cols as c, type BoxRow, type StatDef as Def, type StatLinesConfig } from '../statlines'
 
-/** One game: [date, opp, home (0/1), min, pts, reb, ast, 3pm, 3pa, fgm, fga, ftm, fta, stl, blk, tov, usg_num, usg_den] */
+/** One game: [date, opp, home (0/1), min, pts, reb, ast, 3pm, 3pa, fgm, fga, ftm, fta, stl, blk, tov, usg_num, usg_den, team rest days (-1 unknown)] */
 export type { BoxRow }
 /** Second file: per-game quarter lines ([min, pts, reb, ast, 3pm, 3pa, fgm, fga, ftm, fta, stl, blk, tov] per period) and shots. */
 export interface PlayerMore { q: (number[][] | null)[]; shots: number[][] }
@@ -35,13 +35,15 @@ const NBA: StatLinesConfig = {
   groups: [['Stat', SINGLES], ['Combo', COMBOS], ['Rate', RATES]], defaultStat: 'PRA', topic: 'nba-combos',
   windows: [10, 5], ranges: [['10', 'Last 10'], ['20', 'Last 20'], ['all', 'Season']], defaultRange: '20', unit: 'games',
   when: (b) => short(b[0]),
-  detail: (p) => [`${p[3]} min`, `${p[4]} pts`, `${p[5]} reb`, `${p[6]} ast`, `${p[13] ?? 0} stl`, `${p[14] ?? 0} blk`, `${p[15] ?? 0} tov`,
+  detail: (p) => [`${p[4]} pts`, `${p[5]} reb`, `${p[6]} ast`, `${p[13] ?? 0} stl`, `${p[14] ?? 0} blk`, `${p[15] ?? 0} tov`,
     `${p[9] ?? '–'}-${p[10] ?? '–'} FG`, `${p[7] ?? '–'}-${p[8] ?? '–'} 3P`, `${p[11] ?? '–'}-${p[12] ?? '–'} FT`].map((t) => t.replace('-', '\u2011')),
+  playing: (b) => Number(b[3]) / 48, playingLabel: 'minutes (of 48)', playingText: (b) => `${b[3]} min`,
+  rest: (b) => Number(b[18] ?? -1),
   footer: (rows, whole, inPart) => ` · Minutes${whole ? '' : ` ${inPart}`}, last 10: ${avg(rows.slice(-10).map((b) => Number(b[3]))).toFixed(1)}`,
 }
 
 /** Any box-score stat, combo (PRA, PR, PA, RA, steals + blocks) or rate, for the whole game or one half or quarter. */
-export function ComboCard({ box, id }: { box: BoxRow[]; id: string }) {
+export function ComboCard({ box, id, through, oppRanks, nextOpp }: { box: BoxRow[]; id: string; through?: string; oppRanks?: Record<string, number>; nextOpp?: string | null }) {
   const { data: more } = useData<PlayerMore>(`nba/player/more/${id}.json`)
-  return <StatLines box={box} q={more?.q ?? null} cfg={NBA} />
+  return <StatLines box={box} q={more?.q ?? null} cfg={{ ...NBA, through: through ? short(through) : undefined }} oppRanks={oppRanks} nextOpp={nextOpp} />
 }

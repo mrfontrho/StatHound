@@ -36,9 +36,9 @@ export interface NbaPlayer {
   seriesMetrics: { id: string; label: string; unit: string; polarity: string }[]
   weeks: Record<string, number | string | null>[]; season: Record<string, number | null>; teamGames: number
   percentiles: PctRow[]; change: Change[]; missed: number; recentMin: number | null; attempts: Record<string, number>
-  log: { date: string; opp: string; home: boolean; line: string; c?: (number | string)[]; ts: number | null; oppDefRank: number; oppTier: Tier }[]
+  log: { date: string; opp: string; home: boolean; line: string; c?: (number | string)[]; ts: number | null; oppDefRank: number; oppTier: Tier; ot?: boolean }[]
   zones: CourtZone[]
-  box?: (string | number)[][]
+  box?: (string | number)[][]; oppRanks?: Record<string, number>
   next: { opp: string; home: boolean; game_id: string; date: string; rest: string; rows: { label: string; rank: number; val: string; tier: Tier; rankTxt: string }[] } | null
   through: string
 }

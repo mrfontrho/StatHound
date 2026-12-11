@@ -89,6 +89,21 @@ export default function PlayerPage({ id }: { id: string }) {
         right={<button className="iconbtn" aria-label={followed ? 'Unfollow player' : 'Follow player'} aria-pressed={followed} onClick={() => toggle('players', data.id)} style={{ color: followed ? 'var(--accent)' : undefined }}><Icon name="star" fill={followed} /></button>}
       />
       <main>
+        {data.next && (
+          <a className="card" href={data.next.bye ? undefined : href('matchup', data.next.game_id)} style={{ display: 'block' }}>
+            <div className="card-head"><h2>{data.next.bye ? 'Bye this week · next' : 'Next'}: {data.next.home ? 'vs' : '@'} {data.next.opp} · {data.next.weekday}</h2>{!data.next.bye && <span className="chev">›</span>}</div>
+            <p className="cap" style={{ marginBottom: 4 }}>How {data.next.opp} defends it · blue = soft spot</p>
+            {data.next.rows.map((r) => (
+              <div key={r.label} className="row" style={{ fontSize: 13, padding: '5px 0', borderTop: '1px solid var(--line)' }}>
+                <span className="grow">{r.label}</span>
+                <Rank r={r.rank} tier={r.tier} small>{r.rankTxt}</Rank>
+              </div>
+            ))}
+          </a>
+        )}
+
+        {data.box && <NflStatLines box={data.box} pos={data.pos} more={more} through={data.throughWeek} oppRanks={data.oppRanks} nextOpp={data.next?.opp} />}
+
         <section className="card hero">
           <div className="card-head"><h2>Season percentiles vs {data.pos}s</h2><InfoButton topic="percentile" /></div>
           <p className="cap" style={{ marginBottom: 6 }}>{data.qualified ? `vs ${data.nQualified} qualified ${data.pos}s · 50 = median` : `Not ranked yet: needs ${data.minSample}`}</p>
@@ -101,18 +116,6 @@ export default function PlayerPage({ id }: { id: string }) {
           ))}
         </section>
 
-        {data.next && (
-          <a className="card" href={href('matchup', data.next.game_id)} style={{ display: 'block' }}>
-            <div className="card-head"><h2>Next: {data.next.home ? 'vs' : '@'} {data.next.opp} · {data.next.weekday}</h2><span className="chev">›</span></div>
-            <p className="cap" style={{ marginBottom: 4 }}>How {data.next.opp} defends it · blue = soft spot</p>
-            {data.next.rows.map((r) => (
-              <div key={r.label} className="row" style={{ fontSize: 13, padding: '5px 0', borderTop: '1px solid var(--line)' }}>
-                <span className="grow">{r.label}</span>
-                <Rank r={r.rank} tier={r.tier} small>{r.rankTxt}</Rank>
-              </div>
-            ))}
-          </a>
-        )}
 
         <section className="card">
           <div className="card-head"><h2>Last 4 games vs the 4 before</h2><InfoButton topic="change" /></div>
@@ -120,7 +123,6 @@ export default function PlayerPage({ id }: { id: string }) {
           <ChangeTiles change={data.change} games={data.weeks} n={4} />
         </section>
 
-        {data.box && <NflStatLines box={data.box} pos={data.pos} more={more} />}
 
         {more && more.plays.length > 0 && (
           <section className="card">
@@ -132,14 +134,14 @@ export default function PlayerPage({ id }: { id: string }) {
 
         <section className="card" style={{ overflowX: 'auto' }}>
           <h2>Game log</h2>
-          <p className="cap">Opp rank = their pass/run defense · blue = soft · EPA colored vs league avg ({fmt('epa', data.lgEpa ?? 0)})</p>
+          <p className="cap">Opp rank = their pass/run defense · blue = soft · EPA colored vs league avg ({fmt('epa', data.lgEpa ?? 0)}) · OT = overtime game</p>
           <table className="tbl log" style={{ marginTop: 6 }}>
             <thead><tr><th>Wk</th><th style={{ textAlign: 'left' }}>Opp</th>{(data.logCols ?? []).map((c) => <th key={c}>{c}</th>)}<th>EPA/{data.epaUnit === 'dropback' ? 'db' : data.epaUnit === 'carry' ? 'car' : 'tgt'}</th></tr></thead>
             <tbody>
               {data.log.map((l) => (
                 <tr key={l.week}>
                   <td>{l.week}</td>
-                  <td style={{ textAlign: 'left' }}><b>{l.opp}</b> <span className={`rk sm ${l.oppTier}`} style={{ minWidth: 0, padding: '0 2px' }}>{l.oppDefRank ?? ''}</span></td>
+                  <td style={{ textAlign: 'left' }}><b>{l.opp}</b> <span className={`rk sm ${l.oppTier}`} style={{ minWidth: 0, padding: '0 2px' }}>{l.oppDefRank ?? ''}</span>{l.ot && <span className="tag">OT</span>}</td>
                   {(l.c ?? []).map((v, k) => <td key={k}>{v}</td>)}
                   <td style={{ fontWeight: 600, color: l.epa == null ? undefined : l.epa - (data.lgEpa ?? 0) > 0.1 ? 'var(--good)' : l.epa - (data.lgEpa ?? 0) < -0.1 ? 'var(--bad)' : undefined }}>{fmt('epa', l.epa)}</td>
                 </tr>

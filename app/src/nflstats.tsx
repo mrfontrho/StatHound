@@ -3,7 +3,8 @@ import { StatLines, cols as c, type BoxRow, type StatDef, type StatLinesConfig }
 /** NFL box row (pipeline/stathound/splits.py): 0 week, 1 opp, 2 home, 3 snaps, 4 team snaps, 5 att, 6 cmp, 7 pass yds, 8 pass TD,
  *  9 INT, 10 sacks, 11 dropbacks, 12 EPA on dropbacks, 13 carries, 14 rush yds, 15 rush TD, 16 EPA on carries, 17 targets, 18 rec,
  *  19 rec yds, 20 rec TD, 21 air yds on targets, 22 EPA on targets, 23 team targets, 24 team carries, 25 team air yds,
- *  26 air yds thrown, 27 CPOE sum, 28 CPOE count. Quarter rows carry columns 3+ (snaps are 0 there). */
+ *  26 air yds thrown, 27 CPOE sum, 28 CPOE count, 29 kneel-downs. Counts are official (kneel-downs are carries,
+ *  spikes are attempts), as books grade; EPA rates leave both out. Quarter rows carry columns 3+ (snaps are 0 there). */
 export interface NflMore { q: (number[][] | null)[]; plays: number[][] }
 
 type Defs = Record<string, StatDef>
@@ -40,7 +41,7 @@ const RB: [string, Defs][] = [
     'Car+tgt': { label: 'Carries + targets (opportunities)', num: c(13, 17) }, TDs: { label: 'Rushing + receiving TDs', num: c(15, 20) } }],
   ['Rate', {
     YPC: { label: 'Yards per carry', num: c(14), den: c(13), ...C5 },
-    'EPA/car': { label: 'EPA per carry', num: c(16), den: c(13), digits: 2, step: 0.05, signed: true, ...C5 },
+    'EPA/car': { label: 'EPA per carry (kneel-downs left out)', num: c(16), den: [[13, 1], [29, -1]], digits: 2, step: 0.05, signed: true, ...C5 },
     'Rush%': { label: 'Rush share (of team carries)', num: c(13), den: c(24), pct: true, step: 5 },
     'Tgt%': TGT_SHARE, 'Snap%': SNAP,
   }],
@@ -66,7 +67,6 @@ const m = (v: number) => String(v).replace('-', '−')
 function detail(pos: string) {
   return (b: BoxRow) => {
     const out: string[] = []
-    if (n(b, 4)) out.push(`${Math.round((n(b, 3) / n(b, 4)) * 100)}% snaps`)
     if (pos === 'QB' || n(b, 5)) out.push(`${n(b, 6)}/${n(b, 5)} ${m(n(b, 7))} yds`, `${n(b, 8)} TD`, `${n(b, 9)} INT`, `${n(b, 10)} sk`)
     if (n(b, 13)) out.push(`${n(b, 13)} car ${m(n(b, 14))} yds` + (n(b, 15) ? ` ${n(b, 15)} TD` : ''))
     if (pos !== 'QB' || n(b, 17)) out.push(`${n(b, 18)}/${n(b, 17)} tgt ${m(n(b, 19))} yds` + (n(b, 20) ? ` ${n(b, 20)} TD` : ''))
@@ -74,12 +74,14 @@ function detail(pos: string) {
   }
 }
 
-function config(pos: string): StatLinesConfig {
+function config(pos: string, through: number): StatLinesConfig {
   const groups = pos === 'QB' ? QB : pos === 'RB' ? RB : WR
   return {
     groups, defaultStat: pos === 'QB' ? 'Pass yds' : pos === 'RB' ? 'Rush+rec yds' : 'Rec yds', topic: 'statlines',
     windows: [8, 4], ranges: [['8', 'Last 8'], ['all', 'Season']], defaultRange: 'all', unit: 'games',
-    when: (b) => `Wk ${b[0]}`, slot: (b) => Number(b[0]),
+    when: (b) => `Wk ${b[0]}`, slot: (b) => Number(b[0]), through: `Week ${through}`,
+    playing: (b) => (n(b, 4) ? n(b, 3) / n(b, 4) : null), playingLabel: 'snap share',
+    playingText: (b) => (n(b, 4) ? `${Math.round((n(b, 3) / n(b, 4)) * 100)}% snaps` : ''),
     detail: detail(pos),
     footer: (rows, whole) => {
       const r = rows.slice(-8), sn = r.reduce((s, b) => s + n(b, 3), 0), ts = r.reduce((s, b) => s + n(b, 4), 0)
@@ -88,6 +90,8 @@ function config(pos: string): StatLinesConfig {
   }
 }
 
-export function NflStatLines({ box, pos, more }: { box: BoxRow[]; pos: string; more: NflMore | null | undefined }) {
-  return <StatLines key={pos} box={box} q={more?.q ?? null} cfg={config(pos)} />
+export function NflStatLines({ box, pos, more, through, oppRanks, nextOpp }: {
+  box: BoxRow[]; pos: string; more: NflMore | null | undefined; through: number; oppRanks?: Record<string, number>; nextOpp?: string | null
+}) {
+  return <StatLines key={pos} box={box} q={more?.q ?? null} cfg={config(pos, through)} oppRanks={oppRanks} nextOpp={nextOpp} />
 }

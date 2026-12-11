@@ -78,7 +78,7 @@ def test_player_box_scores():
         box = p["box"]
         assert len(box) == p["games"], f
         assert [b[0] for b in box] == sorted(b[0] for b in box)
-        assert all(len(b) == 18 and min(b[3:]) >= 0 for b in box)
+        assert all(len(b) == 19 and min(b[3:18]) >= 0 and b[18] >= -1 for b in box)
         assert all(b[7] <= b[8] and b[9] <= b[10] and b[11] <= b[12] for b in box)  # makes never exceed attempts
 
 
@@ -140,3 +140,18 @@ def test_team_points_and_possessions_match_box():
     est = jn["field_goals_attempted"] - jn["offensive_rebounds"] + jn["total_turnovers"] + 0.44 * jn["free_throws_attempted"]
     ratio = jn["poss"].sum() / est.sum()
     assert 0.96 < ratio < 1.04, ratio
+
+
+def test_quarters_sum_to_official_box():
+    """Halves and quarters come from play-by-play; their sums must match the official box score almost always."""
+    idx = json.loads((DATA / "search.json").read_text())["players"]
+    tot = ok = 0
+    for p in idx[:150]:
+        d = json.loads((DATA / f"player/{p['id']}.json").read_text())
+        m = json.loads((DATA / f"player/more/{p['id']}.json").read_text())
+        for b, q in zip(d["box"], m["q"]):
+            if q is None:
+                continue
+            tot += 1
+            ok += all(sum(r[j] for r in q) == b[i] for i, j in ((4, 1), (5, 2), (6, 3), (7, 4)))
+    assert tot > 500 and ok / tot >= 0.97, (ok, tot)

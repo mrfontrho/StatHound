@@ -305,3 +305,25 @@ details.form[open] summary::before { content: '▾'; }
 .fieldkey .x { background: linear-gradient(45deg, transparent 42%, var(--bad) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--bad) 42% 58%, transparent 58%); }
 .fieldkey .sq { background: var(--bad); }
 .fieldkey .ring { border-radius: 50%; border: 1.5px solid var(--good); box-sizing: border-box; }
+.statpick .chips.filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.statpick .chips.filters button { flex: none; min-height: 32px; font-size: 12px; }
+.chips.filters .n { color: var(--muted); font-weight: 400; margin-left: 2px; }
+.chips.filters button[aria-pressed='true'] .n { color: inherit; opacity: .75; }
+.chips.filters button:disabled { opacity: .4; }
+.ladder { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.ladder th { font-size: 11px; font-weight: 500; color: var(--muted); text-align: right; padding: 2px 4px; }
+.ladder th:first-child, .ladder td:first-child { text-align: left; }
+.ladder td { text-align: right; padding: 0 4px; border-top: 1px solid var(--line); height: 34px; white-space: nowrap; }
+.ladder td .small { color: var(--muted); font-size: 11px; }
+.ladder td button { border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 600; padding: 6px 0; min-width: 52px; text-align: left; }
+.ladder tr.on td { background: var(--inset); }
+.ladder tr.on td button { text-decoration: underline; text-underline-offset: 3px; }
+.ladder tr { cursor: pointer; }
+.combo-bars button.dim { opacity: .28; }
+.combo-bars .bar.partial { background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--card) 70%, transparent) 3px 5px); }
+.play-strip { display: flex; height: 14px; margin-top: 3px; padding-right: 36px; }
+.play-strip.gl { padding-left: 26px; }
+.play-strip span { flex: 1; min-width: 0; position: relative; }
+.play-strip span.dim { opacity: .28; }
+.play-strip i { position: absolute; left: 12%; right: 12%; bottom: 0; background: var(--role); opacity: .55; border-radius: 1px; }
+.play-strip i.partial { background: repeating-linear-gradient(135deg, var(--role) 0 2px, transparent 2px 4px); opacity: .9; }

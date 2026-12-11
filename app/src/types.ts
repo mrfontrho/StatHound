@@ -33,11 +33,11 @@ export interface PlayerView {
   seriesMetrics: { id: string; label: string; unit: string; polarity: Polarity }[]
   weeks: Record<string, number | string | null>[]; season: Record<string, number | null>
   percentiles: PctRow[]; change: Change[]
-  log: { week: number; opp: string; line: string; c?: number[]; epa: number | null; oppDefRank: number; oppTier: Tier }[]; logCols?: string[]
-  next: { opp: string; home: boolean; game_id: string; weekday: string; rows: { label: string; rank: number | null; rankTxt: string; tier: Tier }[] } | null
+  log: { week: number; opp: string; line: string; c?: (number | string)[]; epa: number | null; oppDefRank: number; oppTier: Tier; ot?: boolean }[]; logCols?: string[]
+  next: { opp: string; home: boolean; game_id: string; weekday: string; bye?: boolean; rows: { label: string; rank: number | null; rankTxt: string; tier: Tier }[] } | null
   epaUnit: string; lgEpa?: number; throughWeek: number
   /** every game, oldest first: see nflstats.tsx for the columns */
-  box?: (string | number)[][]
+  box?: (string | number)[][]; oppRanks?: Record<string, number>
 }
 export interface SearchIndex { players: { id: string; name: string; pos: string; team: string; vol: number }[]; teams: { id: string; name: string }[] }
 export interface TeamsTable { throughWeek: number; lgEpa: number; rows: { team: string; name: string; record: string; offEpa: number; defEpa: number; offAdj: number; defAdj: number; offSucc: number; defSucc: number; proe: number | null; rk: Record<string, number> }[] }

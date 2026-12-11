@@ -495,7 +495,8 @@ class Builder:
                 unit = " pts" if BY_ID[m].unit == "pct" else ""
                 c["delta"] = f"{signed(c['diff'] * mult, 1)}{unit}" + (f" ± {2 * c['se'] * mult:.1f}" if not pd.isna(c["se"]) else "")
             # every game, oldest first, compact, for the Stat lines card (singles, combos like PRA, and rates):
-            # [date, opp, home, min, pts, reb, ast, 3pm, 3pa, fgm, fga, ftm, fta, stl, blk, tov, usg_num, usg_den]
+            # [date, opp, home, min, pts, reb, ast, 3pm, 3pa, fgm, fga, ftm, fta, stl, blk, tov, usg_num, usg_den, rest]
+            # rest = the team's days off before that game (from the team schedule; -1 = unknown)
             # usage = sum(usg_num) / sum(usg_den), ratio-of-sums like the season figure
             bc = ["minutes", "points", "rebounds", "assists", "three_point_field_goals_made", "three_point_field_goals_attempted",
                   "field_goals_made", "field_goals_attempted", "free_throws_made", "free_throws_attempted", "steals", "blocks", "turnovers"]
@@ -506,7 +507,10 @@ class Builder:
                 un, ud = used * row["t_min"] / 5, row["minutes"] * tm_used
                 box.append([str(row["game_date"]), row["opponent_team_abbreviation"], int(row["home_away"] == "home"),
                             *[0 if pd.isna(row[c]) else int(row[c]) for c in bc],
-                            0 if pd.isna(un) else round(float(un), 1), 0 if pd.isna(ud) else round(float(ud), 1)])
+                            0 if pd.isna(un) else round(float(un), 1), 0 if pd.isna(ud) else round(float(ud), 1),
+                            self.rest.get((row["team_abbreviation"] if "team_abbreviation" in row else tm, str(row["game_id"])), None)])
+                if box[-1][-1] is None:
+                    box[-1][-1] = -1
             # quarter lines and shot locations go in a second file, loaded only on the player page
             gids = [str(x) for x in g["game_id"]]
             shots = [[gi, *sh] for gi, gid in enumerate(gids) for sh in shotlocs.get((pid, gid), [])]
@@ -520,9 +524,11 @@ class Builder:
                 ts_g = row["points"] / (2 * (fga + 0.44 * row["free_throws_attempted"])) if fga + row["free_throws_attempted"] else None
                 drk = self.r["drtg"].get(opp)
                 log.append({"date": str(row["game_date"]), "opp": opp, "home": row["home_away"] == "home", "line": line, "ts": ts_g,
-                            "c": [int(row["minutes"]), int(row["points"]), int(row["rebounds"]), int(row["assists"]), f"{fgm}-{fga}",
-                                  f"{int(row['three_point_field_goals_made'])}-{int(row['three_point_field_goals_attempted'])}"],
-                            "oppDefRank": drk, "oppTier": opp_tier(drk)})
+                            "c": [int(row["minutes"]), int(row["points"]), int(row["rebounds"]), int(row["assists"]),
+                                  int(row["points"] + row["rebounds"] + row["assists"]), f"{fgm}-{fga}",
+                                  f"{int(row['three_point_field_goals_made'])}-{int(row['three_point_field_goals_attempted'])}",
+                                  int(row["steals"]), int(row["blocks"]), int(row["turnovers"])],
+                            "oppDefRank": drk, "oppTier": opp_tier(drk), "ot": len(qlines.get((pid, str(row["game_id"]))) or []) > 4})
             zp = self.zp[self.zp["pid"] == pid].set_index("zone")
             ztot = zp["n"].sum() if len(zp) else 0
             zones = [{"zone": z, "label": lab, "n": int(zp.at[z, "n"]) if z in zp.index else 0,
@@ -555,7 +561,9 @@ class Builder:
                    "weeks": games, "season": {m: r[m] for m in P.SERIES_METRICS}, "teamGames": len(team_games.get(tm, [])),
                    "percentiles": pct, "change": change, "missed": self.missed.get(pid, 0),
                    "recentMin": float(g.tail(5)["minutes"].mean()) if len(g) else None,
-                   "attempts": {"fg3": int(r["fg3a"]), "ft": int(r["fta"]), "rim_fg": int(r["rim_n"]) if not pd.isna(r["rim_n"]) else 0}, "log": log, "box": box, "zones": zones, "next": nx, "through": self.through}
+                   "attempts": {"fg3": int(r["fg3a"]), "ft": int(r["fta"]), "rim_fg": int(r["rim_n"]) if not pd.isna(r["rim_n"]) else 0}, "log": log, "box": box, "zones": zones, "next": nx, "through": self.through,
+                   # current defensive-rating ranks (1 = best), for the Stat lines opponent filter
+                   "oppRanks": {k: int(v) for k, v in self.r["drtg"].items() if not pd.isna(v)}}
             write(self.out, f"player/{pid}.json", obj)
             index.append({"id": pid, "name": r["name"], "pos": r["pos"], "team": tm, "vol": float(r["minutes"])})
             if r["qualified"]:

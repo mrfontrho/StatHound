@@ -21,6 +21,8 @@ def files_for(season: int) -> dict[str, str]:
         "snaps": f"snap_counts/snap_counts_{season}.parquet",
         "injuries": f"injuries/injuries_{season}.parquet",
         "roster": f"rosters/roster_{season}.parquet",
+        # official weekly player stats: used only by tests, to check our counts match how books grade
+        "player_stats": f"stats_player/stats_player_week_{season}.parquet",
     }
 
 
@@ -33,7 +35,7 @@ def fetch(season: int, cache_dir: Path, max_age_hours: float = 6.0) -> dict[str,
         if not fresh:
             url = f"{BASE}/{rel}"
             resp = requests.get(url, timeout=120)
-            if resp.status_code == 404 and key in ("snaps", "injuries"):
+            if resp.status_code == 404 and key in ("snaps", "injuries", "player_stats"):
                 # Optional datasets can lag at the start of a season.
                 continue
             resp.raise_for_status()
