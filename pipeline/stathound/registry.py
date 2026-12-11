@@ -56,7 +56,7 @@ METRICS: list[Metric] = [
            "Average game-clock seconds between snaps within a drive, close games only.", ""),
     Metric("shotgun", "Shotgun rate", "style", "counted", "pct", "Share of plays from shotgun.", ""),
     Metric("go_rate", "4th & short go rate", "style", "counted", "pct",
-           "Share of 4th-and-1-to-3 plays where the offense ran a play instead of punting or kicking.", ""),
+           "Share of 4th-and-1-to-3 plays in opponent territory, in close games (win probability 20–80%), where the offense ran a play instead of punting or kicking. Small samples: check the n.", ""),
     Metric("adot", "aDOT", "style", "counted", "num",
            "Average depth of target: air yards per pass attempt.", "About 8 yards is average."),
     # Player role

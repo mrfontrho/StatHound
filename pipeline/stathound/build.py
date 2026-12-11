@@ -17,7 +17,7 @@ from . import team_metrics as T
 from .ingest import fetch
 from .registry import BY_ID, as_json
 from .teams import TEAM_NAMES
-from .util import clean, fmt, ordinal
+from .util import clean, fmt, ordinal, signed
 
 CAT_LABEL = {
     "epa_play": "EPA / play", "pass_epa": "Pass EPA / dropback", "rush_epa": "Rush EPA / carry",
@@ -202,7 +202,9 @@ class Builder:
             oo = g[(g["team"] == o) & (g["gap"] == gid)]
             src, e, rk = (oo, "off_epa", "off_rank") if mode == "offense" else (dd, "epa_allowed", "def_rank")
             share = dd["def_share"] if mode == "defense" else oo["share"]
+            nn = "n_off" if mode == "offense" else "n_def"
             out.append({"gap": gid, "label": lab, "epa": src[e].iloc[0] if len(src) else None,
+                        "n": int(src[nn].iloc[0]) if len(src) and not pd.isna(src[nn].iloc[0]) else 0,
                         "rank": src[rk].iloc[0] if len(src) else None,
                         "share": share.iloc[0] if len(share) else 0})
         return out
@@ -212,48 +214,96 @@ class Builder:
         self.pg, self.playlevel = P.player_frames(self.plays, self.roster, self.snaps)
         self.ps = P.season_table(self.pg)
 
-    def opp_rank_for(self, position: str, opp: str):
-        if position in ("WR", "TE", "RB"):
+    def opp_context(self, position: str, opp: str) -> tuple:
+        """(rank, text) for how `opp` defends this position. Rank 1 = stingiest; text includes value vs league."""
+        if position in ("WR", "TE"):
             v = self.vspos[(self.vspos["team"] == opp) & (self.vspos["rpos"] == position)]
-            if position == "RB":
-                return self.rd.at[opp, "rush_epa"], f"{opp} run D: {ordinal(self.rd.at[opp, 'rush_epa'])} in EPA allowed per carry"
-            r = v["rank"].iloc[0] if len(v) else None
-            return r, f"{opp} vs {position}s: {ordinal(r)} in EPA allowed per target"
-        return self.rd.at[opp, "pass_epa"], f"{opp} pass D: {ordinal(self.rd.at[opp, 'pass_epa'])} in EPA allowed per dropback"
+            if not len(v):
+                return None, f"{opp} vs {position}s: no data"
+            lg = self.vspos[self.vspos["rpos"] == position]["epa_allowed"].mean()
+            r = v["rank"].iloc[0]
+            return r, (f"{opp} allows {fmt('epa', v['epa_allowed'].iloc[0])} EPA/target to {position}s "
+                       f"(league avg {fmt('epa', lg)}) · {ordinal(r)} of 32")
+        col, what = ("rush_epa", "EPA/carry") if position == "RB" else ("pass_epa", "EPA/dropback")
+        r = self.rd.at[opp, col]
+        return r, (f"{opp} {'run' if position == 'RB' else 'pass'} D allows {fmt('epa', self.de.at[opp, col])} {what} "
+                   f"(league avg {fmt('epa', self.de[col].mean())}) · {ordinal(r)} of 32")
 
-    KEY_METRIC = {"WR": "target_share", "TE": "target_share", "RB": "epa_carry", "QB": "epa_db"}
+    def opp_rank_for(self, position: str, opp: str):
+        return self.opp_context(position, opp)
+
+    KEY_METRIC = {"WR": "epa_target", "TE": "epa_target", "RB": "epa_carry", "QB": "epa_db"}
+    ROLE_METRIC = {"WR": "target_share", "TE": "target_share", "RB": "rush_share", "QB": None}
+
+    def player_card(self, c, d: str) -> dict | None:
+        km, rm = self.KEY_METRIC[c.position], self.ROLE_METRIC[c.position]
+        pct = getattr(c, f"pct_{km}", float("nan"))
+        orank, otext = self.opp_context(c.position, d)
+        if orank is None or pct is None or (isinstance(pct, float) and math.isnan(pct)):
+            return None
+        role = f"{BY_ID[rm].label} {fmt(rm, getattr(c, rm))} · " if rm else ""
+        return {"id": c.Index, "name": c.name, "pos": c.position, "team": c.team,
+                "stat": f"{role}{BY_ID[km].label} {fmt(km, getattr(c, km))} ({ordinal(pct)} pct among {c.position}s)",
+                "pct": pct, "pctTier": pct_tier(pct, "higher"),
+                "opp": otext, "oppRank": orank, "oppTier": tier(33 - orank),
+                "score": pct / 100 + (orank - 1) / 31}
 
     def watch_list(self, o: str, d: str) -> list[dict]:
+        """Top-usage players for offense o, each with efficiency percentile and how d defends the position."""
         t = self.ps[(self.ps["team"] == o) & self.ps["qualified"]]
-        cands = []
+        out = []
         for posn, n in (("QB", 1), ("WR", 2), ("TE", 1), ("RB", 1)):
             sort_col = {"QB": "dropbacks", "WR": "targets", "TE": "targets", "RB": "carries"}[posn]
-            cands += list(t[t["position"] == posn].sort_values(sort_col, ascending=False).head(n).itertuples())
-        out = []
-        for c in cands:
-            km = self.KEY_METRIC[c.position]
-            pct = getattr(c, f"pct_{km}", float("nan"))
-            orank, otext = self.opp_rank_for(c.position, d)
-            if orank is None or pct is None or (isinstance(pct, float) and math.isnan(pct)):
-                continue
-            score = pct / 100 + (orank - 1) / 31
-            out.append({"id": c.Index, "name": c.name, "pos": c.position, "team": o,
-                        "stat": f"{BY_ID[km].label} {fmt(km, getattr(c, km))} · {ordinal(pct)} percentile among {c.position}s",
-                        "pct": pct, "pctTier": pct_tier(pct, "higher" if km != "target_share" else "role"),
-                        "opp": otext, "oppRank": orank, "oppTier": tier(33 - orank),
-                        "score": score})
+            for c in t[t["position"] == posn].sort_values(sort_col, ascending=False).head(n).itertuples():
+                card = self.player_card(c, d)
+                if card:
+                    out.append(card)
         out.sort(key=lambda r: -r["score"])
         return out[:3]
 
+    def featured(self, games: list[tuple[str, str, str]]) -> list[dict]:
+        """Efficient players (≥60th pct in their efficiency stat) facing a bottom-third defense at their position.
+        At most one per team so a single lopsided game can't fill the list."""
+        cands = []
+        for gid, o, d in games:
+            t = self.ps[(self.ps["team"] == o) & self.ps["qualified"]]
+            for c in t.itertuples():
+                if c.position not in self.KEY_METRIC:
+                    continue
+                card = self.player_card(c, d)
+                role = self.ROLE_METRIC[c.position]
+                big_role = role is None or getattr(c, role) >= {"WR": 0.15, "TE": 0.12, "RB": 0.40}[c.position]
+                if card and big_role and card["pct"] >= 60 and card["oppRank"] >= 22:
+                    cands.append({**card, "game_id": gid, "oppTeam": d})
+        cands.sort(key=lambda r: -r["score"])
+        out, seen = [], set()
+        for c in cands:
+            if c["team"] in seen:
+                continue
+            seen.add(c["team"])
+            out.append(c)
+            if len(out) == 5:
+                break
+        return out
+
+    PRACTICE = {"Did Not Participate In Practice": "Did not practice", "Limited Participation in Practice": "Limited practice"}
+
     def injuries_for(self, team: str, week: int) -> list[dict]:
+        """Game status (Out/Doubtful/Questionable) once posted; before that, practice participation."""
         if self.inj is None:
             return []
-        i = self.inj[(self.inj["team"] == team) & (self.inj["week"] == week) & self.inj["report_status"].notna()]
-        i = i[i["report_status"].isin(["Out", "Doubtful", "Questionable"])]
-        order = {"Out": 0, "Doubtful": 1, "Questionable": 2}
-        i = i.assign(o=i["report_status"].map(order)).sort_values("o")
-        return [{"name": r.full_name, "pos": r.position, "status": r.report_status,
-                 "injury": r.report_primary_injury if isinstance(r.report_primary_injury, str) else ""} for r in i.itertuples()]
+        i = self.inj[(self.inj["team"] == team) & (self.inj["week"] == week)]
+        out = []
+        order = {"Out": 0, "Doubtful": 1, "Questionable": 2, "Did not practice": 3, "Limited practice": 4}
+        for r in i.itertuples():
+            st = r.report_status if isinstance(r.report_status, str) and r.report_status in order else self.PRACTICE.get(r.practice_status)
+            if not st:
+                continue
+            inj = r.report_primary_injury if isinstance(r.report_primary_injury, str) else (
+                r.practice_primary_injury if isinstance(r.practice_primary_injury, str) else "")
+            out.append({"name": r.full_name, "pos": r.position, "status": st, "injury": inj, "o": order[st]})
+        out.sort(key=lambda x: x["o"])
+        return [{k: v for k, v in x.items() if k != "o"} for x in out]
 
     # ---------- views ----------
     def line_text(self, g) -> str | None:
@@ -280,8 +330,19 @@ class Builder:
                    f"{d} defense has faced the {ordinal(sos_d)}-toughest set of offenses."
                    + (f" {d}'s raw ranks may flatter it." if sos_d and sos_d >= 24 else "")
                    + (f" {d}'s raw ranks may undersell it." if sos_d and sos_d <= 8 else ""),
-            "mismatch": sum(max(0, self.rd.at[d, m] - self.ro.at[o, m]) for m in T.ADJ_METRICS) / (31 * len(T.ADJ_METRICS)),
+            **self.edge(o, d),
         }
+
+    def edge(self, o: str, d: str) -> dict:
+        """Schedule-adjusted EPA/play edge for offense o vs defense d, in EPA units.
+        edge > 0: o's offense is better than average by more than d's defense is (or d's D is bad)."""
+        a = self.adj["epa_play"]
+        lg = a["off"].mean()
+        oa, da = a["off"].get(o), a["def"].get(d)
+        return {"mismatch": float((oa - lg) + (da - lg)),
+                "clash": float(min(oa - lg, lg - da)),  # > 0 only when both units are above average
+                "oAdjRank": a["off_rank"].get(o), "dAdjRank": a["def_rank"].get(d),
+                "oAdj": fmt("epa", oa - lg), "dAdj": fmt("epa", da - lg)}
 
     def biggest_gap(self, a: str, h: str) -> dict:
         best = None
@@ -313,21 +374,30 @@ class Builder:
                       "throughWeek": self.through_week}
                 write(self.out, f"matchup/{g['game_id']}.json", mm)
                 bg = self.biggest_gap(a, h)
+                final = None
+                if not pd.isna(g.get("result")):
+                    final = f"{a} {int(g['away_score'])}–{int(g['home_score'])} {h}"
                 games.append({"game_id": g["game_id"], "away": a, "home": h, "awayRecord": self.records.get(a),
                               "homeRecord": self.records.get(h), "gameday": g["gameday"], "gametime": g["gametime"],
                               "weekday": g["weekday"], "line": self.line_text(g), "gap": bg,
                               "mismatch": max(sa["mismatch"], sh["mismatch"]),
-                              "mismatchSide": a if sa["mismatch"] >= sh["mismatch"] else h})
-                if wk == self.upcoming_week:
-                    for p in sa["players"] + sh["players"]:
-                        all_watch[p["id"]] = {**p, "game_id": g["game_id"],
-                                              "oppTeam": h if p["team"] == a else a}
+                              "mismatchSide": a if sa["mismatch"] >= sh["mismatch"] else h, "final": final,
+                              "edges": [{"off": x["off"], "def": x["def"], "o": x["oAdjRank"], "d": x["dAdjRank"],
+                                         "oVal": x["oAdj"], "dVal": x["dAdj"], "edge": x["mismatch"]} for x in (sa, sh)],
+                              "clash": max(sa["clash"], sh["clash"])})
+                if wk == self.upcoming_week and not final:
+                    all_watch[g["game_id"]] = [(g["game_id"], a, h), (g["game_id"], h, a)]
             if not games:
                 continue
-            pinned = max(games, key=lambda x: x["mismatch"])["game_id"]
-            featured = sorted(all_watch.values(), key=lambda r: -r["score"])[:5] if wk == self.upcoming_week else []
-            write(self.out, f"week/{wk}.json", {"week": wk, "throughWeek": self.through_week, "pinned": pinned,
-                                                "games": games, "featured": featured})
+            open_games = [x for x in games if not x["final"]] or games
+            top = sorted(open_games, key=lambda x: -x["mismatch"])[:3]
+            spotlight = [{"game_id": x["game_id"], "kind": "mismatch"} for x in top]
+            clash = max(open_games, key=lambda x: x["clash"])
+            if clash["clash"] > 0 and clash["game_id"] not in {x["game_id"] for x in top}:
+                spotlight.append({"game_id": clash["game_id"], "kind": "clash"})
+            featured = self.featured([p for v in all_watch.values() for p in v]) if wk == self.upcoming_week else []
+            write(self.out, f"week/{wk}.json", {"week": wk, "throughWeek": self.through_week, "pinned": top[0]["game_id"],
+                                                "spotlight": spotlight, "games": games, "featured": featured})
         return weeks
 
     def build_teams(self):
@@ -392,9 +462,26 @@ class Builder:
                 "schedule": sched,
             }
             write(self.out, f"team/{t}.json", obj)
+        # League table: one row per team for the Teams tab (sortable table + offense/defense scatter).
+        a = self.adj["epa_play"]
+        lg = a["off"].mean()
+        rows = []
+        for t in self.ro.index:
+            rows.append({"team": t, "name": TEAM_NAMES.get(t, t), "record": self.records.get(t),
+                         "offEpa": self.off.at[t, "epa_play"], "defEpa": self.de.at[t, "epa_play"],
+                         "offAdj": a["off"].get(t) - lg, "defAdj": a["def"].get(t) - lg,
+                         "offSucc": self.off.at[t, "success"], "defSucc": self.de.at[t, "success"],
+                         "proe": st.at[t, "proe"] if t in st.index else None,
+                         "rk": {"offEpa": self.ro.at[t, "epa_play"], "defEpa": self.rd.at[t, "epa_play"],
+                                "offAdj": a["off_rank"].get(t), "defAdj": a["def_rank"].get(t),
+                                "offSucc": self.ro.at[t, "success"], "defSucc": self.rd.at[t, "success"]}})
+        write(self.out, "teams.json", {"throughWeek": self.through_week, "lgEpa": float(self.off["epa_play"].mean()), "rows": rows})
+
+    TABLE_COLS = {"WR": ["target_share", "air_share", "epa_target"], "TE": ["target_share", "air_share", "epa_target"],
+                  "RB": ["rush_share", "epa_carry", "success"], "QB": ["epa_db", "cpoe", "sack_rate"]}
 
     def build_players(self) -> list[dict]:
-        index = []
+        index, table = [], {}
         nxt = {}
         if self.upcoming_week:
             for _, g in self.sched[self.sched["week"] == self.upcoming_week].iterrows():
@@ -427,8 +514,12 @@ class Builder:
                 c["polarity"] = BY_ID[c["metric"]].polarity
                 c["now"] = fmt(c["metric"], c["last4"])
                 unit = BY_ID[c["metric"]].unit
-                c["delta"] = (f"{c['diff']*100:+.0f} pts" if unit == "pct" and c["metric"] not in ("cpoe",)
-                              else f"{c['diff']:+.2f}" if unit == "epa" else f"{c['diff']:+.1f}").replace("-", "−")
+                if unit == "pct":
+                    c["delta"] = f"{signed(c['diff'] * 100, 0)} ± {abs(c['se']) * 200:.0f} pts" if not pd.isna(c["se"]) else f"{signed(c['diff'] * 100, 0)} pts"
+                else:
+                    dg = 2 if unit == "epa" else 1
+                    c["delta"] = signed(c["diff"], dg) + (f" ± {2 * c['se']:.{dg}f}" if not pd.isna(c["se"]) else "")
+                c["prior"] = fmt(c["metric"], c["prior4"])
             log = []
             for _, gr in d.sort_values("week", ascending=False).iterrows():
                 opp = gr["defteam"]
@@ -471,9 +562,22 @@ class Builder:
                    "weeks": weeks, "season": {m: r[m] for m in P.SERIES_METRICS[posn]}, "percentiles": pct, "change": change, "log": log, "next": nx, "epaUnit": unit,
                    "throughWeek": self.through_week}
             write(self.out, f"player/{pid}.json", obj)
+            if r["qualified"]:
+                table.setdefault(posn, []).append({
+                    "id": pid, "name": r["name"], "team": r["team"],
+                    "v": {m: r[m] for m in self.TABLE_COLS[posn]},
+                    "p": {m: (None if pd.isna(r.get(f"pct_{m}")) else r.get(f"pct_{m}")) for m in self.TABLE_COLS[posn]},
+                    "vol": float(r["targets"] + r["carries"] + r["dropbacks"]),
+                    "notable": [c["label"] for c in change if c["notable"]]})
             index.append({"id": pid, "name": r["name"], "pos": posn, "team": r["team"],
                           "vol": float(r["targets"] + r["carries"] + r["dropbacks"])})
         index.sort(key=lambda x: -x["vol"])
+        for posn, rows in table.items():
+            cols = [{"id": m, "label": BY_ID[m].label if m in BY_ID else "Success rate",
+                     "unit": BY_ID[m].unit if m in BY_ID else "pct",
+                     "polarity": "higher" if m == "success" else BY_ID[m].polarity} for m in self.TABLE_COLS[posn]]
+            write(self.out, f"players/{posn}.json", {"pos": posn, "cols": cols, "minSample": f"{P.MIN_SAMPLE[posn][1]} {P.MIN_SAMPLE[posn][0]}",
+                                                     "rows": sorted(rows, key=lambda x: -x["vol"])})
         return index
 
     def run(self):

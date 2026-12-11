@@ -74,7 +74,7 @@ main { flex: 1; padding: 14px 14px 96px; display: flex; flex-direction: column; 
 .chev { color: var(--faint); font-size: 18px; }
 .link { color: var(--accent); font-weight: 600; font-size: 13px; }
 
-.pair { display: grid; grid-template-columns: 50px minmax(0, 1fr) 50px; gap: 6px; align-items: center; min-height: 46px; }
+.pair { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; gap: 6px; align-items: center; min-height: 46px; }
 .pair .lbl { text-align: center; font-size: 13px; }
 .bar { position: relative; height: 6px; background: var(--track); border-radius: 3px; margin-top: 5px; }
 .bar .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--faint); }
@@ -119,3 +119,21 @@ ol.explain li, ul.explain li { display: flex; gap: 10px; }
 @keyframes sh { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .switch span { transition: none; } }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.pair .pv { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pair .pv .num { font-size: 11px; color: var(--text2); }
+.pair .adj { color: var(--accent); font-size: 11px; }
+.final { opacity: .6; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { font-size: 11px; font-weight: 600; color: var(--muted); text-align: right; padding: 6px 4px; white-space: nowrap; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl th button { all: unset; cursor: pointer; padding: 6px 2px; }
+.tbl th button[aria-pressed='true'] { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.tbl td { padding: 9px 4px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.tbl td .sub { display: block; font-size: 10px; color: var(--muted); }
+.tbl a { color: inherit; text-decoration: none; }
+.badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); margin-left: 4px; vertical-align: 1px; }
+.weekchips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.weekchips a { flex: none; min-width: 44px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 18px; border: 1px solid var(--line2); font-size: 13px; color: var(--text2); text-decoration: none; padding: 0 12px; }
+.weekchips a[aria-current='page'] { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+.btn.ghost { background: transparent; color: var(--text2); border: 1px solid var(--line2); font-weight: 600; min-height: 44px; }

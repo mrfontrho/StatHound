@@ -35,6 +35,8 @@ export const href = (...parts: (string | number)[]) => '#/' + parts.map((p) => e
 const MINUS = '−'
 export function fmt(unit: string, v: number | null | undefined, signed = false): string {
   if (v === null || v === undefined || Number.isNaN(v)) return '—'
+  const digits = unit === 'pct' ? 3 : unit === 'epa' ? 2 : 1
+  if (Math.abs(v) < 0.5 * 10 ** -digits) v = 0 // never show '−0.0'
   let s: string
   if (unit === 'pct') s = (signed && v > 0 ? '+' : '') + (v * 100).toFixed(1) + '%'
   else if (unit === 'epa') s = (v > 0 ? '+' : '') + v.toFixed(2)
@@ -50,6 +52,9 @@ export function ordinal(n: number | null | undefined): string {
   return i + suf
 }
 export const rankTier = (r: number | null | undefined) => (r == null ? 'mid' : r <= 10 ? 'good' : r >= 23 ? 'bad' : 'mid')
+/** Color an opponent's rank from the point of view of the team/player on screen:
+ *  a bad opponent unit (high rank number) is good news, so it's blue. */
+export const oppTier = (r: number | null | undefined) => (r == null ? 'mid' : rankTier(33 - r))
 export function kickoff(gameday: string, gametime: string, weekday: string) {
   const [h, m] = (gametime || '13:00').split(':').map(Number)
   const ap = h >= 12 ? 'PM' : 'AM'

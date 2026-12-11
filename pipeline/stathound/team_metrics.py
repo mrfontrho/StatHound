@@ -42,7 +42,10 @@ def prepare(pbp: pd.DataFrame) -> dict[str, pd.DataFrame]:
     eff = plays[~plays["garbage"]].copy()
     drives = (pbp[pbp["posteam"].notna()]
               .groupby(["game_id", "posteam", "defteam", "fixed_drive"], as_index=False)
-              .agg(min_yd=("yardline_100", "min"), result=("fixed_drive_result", "first"), week=("week", "first")))
+              .agg(min_yd=("yardline_100", "min"), result=("fixed_drive_result", "first"), week=("week", "first"),
+                   start_wp=("wp", "first")))
+    # Same garbage-time rule as plays: drop drives that start with win probability outside 10–90%.
+    drives = drives[drives["start_wp"].between(0.10, 0.90) | drives["start_wp"].isna()]
     return {"pbp": pbp, "plays": plays, "eff": eff, "drives": drives}
 
 
@@ -145,7 +148,9 @@ def style_table(plays: pd.DataFrame, pbp: pd.DataFrame) -> pd.DataFrame:
     s["gap_s"] = s["prev_t"] - s["game_seconds_remaining"]
     s = s[(s["gap_s"] > 0) & (s["gap_s"] < 60)]
     t["pace"] = s.groupby("posteam")["gap_s"].mean()
-    f4 = pbp[(pbp["down"] == 4) & (pbp["ydstogo"] <= 3) & pbp["play_type"].isin(["pass", "run", "punt", "field_goal"])]
+    # 4th & 1–3 in opponent territory, close game: the spots where going for it is a real choice.
+    f4 = pbp[(pbp["down"] == 4) & (pbp["ydstogo"] <= 3) & (pbp["yardline_100"] <= 50)
+             & pbp["wp"].between(0.2, 0.8) & pbp["play_type"].isin(["pass", "run", "punt", "field_goal"])]
     t["go_rate"] = f4.groupby("posteam")["play_type"].apply(lambda s: s.isin(["pass", "run"]).mean())
     t["go_n"] = f4.groupby("posteam").size()
     # defense-faced style

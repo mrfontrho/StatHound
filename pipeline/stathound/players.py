@@ -185,7 +185,16 @@ def recent_change(g: pd.DataFrame, pid: str, position: str, playlevel: dict) -> 
             x1 = pl[pl["game_id"].isin(last)][col].dropna()
             x2 = pl[pl["game_id"].isin(prior)][col].dropna()
             se = math.sqrt(x1.var() / max(len(x1), 1) + x2.var() / max(len(x2), 1)) if len(x1) > 2 and len(x2) > 2 else float("nan")
+        # Game-to-game spread inside each window: role stats swing far more than a binomial model implies
+        # (game script, injuries around him), so use whichever SE is larger.
+        per_game = {gid: ratios(d[d["game_id"] == gid])[m] for gid in last + prior}
+        g1 = pd.Series([per_game[x] for x in last], dtype=float).dropna()
+        g2 = pd.Series([per_game[x] for x in prior], dtype=float).dropna()
+        if len(g1) >= 3 and len(g2) >= 3:
+            se_g = math.sqrt(g1.var() / len(g1) + g2.var() / len(g2))
+            se = se_g if math.isnan(se) else max(se, se_g)
         diff = va - vb
-        notable = bool(not math.isnan(se) and se > 0 and abs(diff) > 1.5 * se)
+        # 2 SE: with ~4 metrics × ~300 players, a looser bar flags too much noise.
+        notable = bool(not math.isnan(se) and se > 0 and abs(diff) > 2 * se)
         out.append({"metric": m, "last4": va, "prior4": vb, "diff": diff, "se": se, "notable": notable})
     return out

@@ -21,12 +21,14 @@ export function PlayerRow({ p }: { p: WatchPlayer }) {
 export default function MatchupPage({ id }: { id: string }) {
   const { data, error } = useData<Matchup>(`matchup/${id}.json`)
   const [sidePick, setSide] = useState<'0' | '1' | null>(null)
-  const [adj, setAdj] = useState(false)
+  const [adjPick, setAdj] = useState<boolean | null>(null)
+  const [allRows, setAllRows] = useState(false)
   const [zoneView, setZoneView] = useState<'pass' | 'run'>('pass')
   if (error) return <><Header title="Matchup" /><main><ErrorBox msg={error} /></main></>
   if (!data) return <><Header title="Matchup" /><main><Loading /></main></>
   const side = sidePick ?? ((data.sides[1].mismatch ?? 0) > (data.sides[0].mismatch ?? 0) ? '1' : '0')
   const s = data.sides[Number(side)]
+  const adj = adjPick ?? data.throughWeek >= 6 // adjusted is the more honest default once schedules diverge
   return (
     <>
       <Header
@@ -40,21 +42,10 @@ export default function MatchupPage({ id }: { id: string }) {
           <a href={href('team', data.home)} style={{ textAlign: 'center' }}><div style={{ fontSize: 22, fontWeight: 800 }}>{data.home}</div><div className="small">{data.homeName} · {data.homeRecord}</div></a>
         </div>
 
-        <Segmented label="Which side of the ball" value={side} onChange={setSide} options={[['0', `${data.sides[0].off} offense vs ${data.sides[0].def} D`], ['1', `${data.sides[1].off} offense vs ${data.sides[1].def} D`]]} />
-
-        <section className="card">
-          <div className="card-head">
-            <h2>Strength vs strength</h2>
-            <InfoButton topic="matchup" />
-          </div>
-          <p className="cap">Each row: where {s.off}'s offense ranks, and where {s.def}'s defense ranks against it. 1st = best. A long blue bar means the offense holds the edge on paper.</p>
-          <div className="toggle-row">
-            <span id="adj-l">Adjust for schedule strength</span>
-            <button className="switch" role="switch" aria-checked={adj} aria-labelledby="adj-l" onClick={() => setAdj(!adj)}><span /></button>
-          </div>
-          {s.rows.map((r) => <RankPair key={r.id} row={r} adj={adj} />)}
-          {adj && <p className="note">Schedule-adjusted ranks are shown only for EPA and success-rate rows; others stay raw.</p>}
-        </section>
+        <div style={{ position: 'sticky', top: 0, zIndex: 5, background: 'var(--bg)', padding: '6px 0' }}>
+          <Segmented label="Which side of the ball" value={side} onChange={setSide} options={[['0', `${data.sides[0].off} offense vs ${data.sides[0].def} D`], ['1', `${data.sides[1].off} offense vs ${data.sides[1].def} D`]]} />
+        </div>
+        <p className="note" style={{ marginTop: 0 }}>Colors on this screen are from <b>{s.off}'s offense</b>'s point of view: blue = good for {s.off}.</p>
 
         {s.facts.length > 0 && (
           <section className="card">
@@ -67,20 +58,37 @@ export default function MatchupPage({ id }: { id: string }) {
 
         <section className="card">
           <div className="card-head">
+            <h2>Head to head</h2>
+            <InfoButton topic="matchup" />
+          </div>
+          <p className="cap">Left: {s.off}'s offense rank and value. Right: {s.def}'s defense rank and value allowed. 1st = best. The bar leans toward whichever side holds the edge.</p>
+          <div className="toggle-row">
+            <span id="adj-l">Adjust for schedule strength</span>
+            <button className="switch" role="switch" aria-checked={adj} aria-labelledby="adj-l" onClick={() => setAdj(!adj)}><span /></button>
+          </div>
+          {(allRows ? s.rows : s.rows.slice(0, 4)).map((r) => <RankPair key={r.id} row={r} adj={adj} />)}
+          <button className="btn ghost" style={{ marginTop: 8, width: '100%' }} onClick={() => setAllRows(!allRows)} aria-expanded={allRows}>
+            {allRows ? 'Show fewer' : `Show all ${s.rows.length} stats`}
+          </button>
+          {adj && <p className="note">Rows marked "adj." are schedule-adjusted; the rest stay raw (values are always raw).</p>}
+        </section>
+
+        <section className="card">
+          <div className="card-head">
             <h2>Where {s.off} attacks</h2>
             <InfoButton topic="zones" />
           </div>
           <Segmented label="Pass or run" value={zoneView} onChange={setZoneView} options={[['pass', 'Pass zones'], ['run', 'Run gaps']]} />
           <p className="cap" style={{ marginTop: 8 }}>
-            Each cell is {s.def}'s defensive rank in that area (orange = gives up a lot there). The % is how often {s.off} throws or runs there. Tap a cell for details.
+            Each cell is {s.def}'s defensive rank in that area. <b>Blue = a soft spot</b> for {s.def} (good for {s.off}); orange = {s.def} is stingy there. The % is how often {s.off} throws or runs there.
           </p>
-          {zoneView === 'pass' ? <ZoneGrid zones={s.zones} shareOf={s.off} /> : <GapStrip gaps={s.gaps} shareOf={s.off} />}
+          {zoneView === 'pass' ? <ZoneGrid zones={s.zones} shareOf={s.off} invert /> : <GapStrip gaps={s.gaps} shareOf={s.off} invert />}
         </section>
 
         {s.players.length > 0 && (
           <section className="card">
             <h2>{s.off} players to watch</h2>
-            <p className="cap">Highest usage at each position, with how {s.def} defends that position.</p>
+            <p className="cap">Highest usage at each position: season efficiency percentile, and how {s.def} defends that position. Chip = {s.def}'s rank (blue = soft).</p>
             {s.players.map((p) => <PlayerRow key={p.id} p={p} />)}
           </section>
         )}
@@ -96,13 +104,14 @@ export default function MatchupPage({ id }: { id: string }) {
 
         <section className="card">
           <h2>Injury report</h2>
+          <p className="cap">Game status (Out / Doubtful / Questionable) once posted, usually Friday. Before that, practice participation.</p>
           {[data.away, data.home].map((t) => {
             const list = data.injuries[t] || []
             return (
               <div key={t} style={{ marginTop: 8 }}>
                 <div style={{ fontWeight: 600, fontSize: 13 }}>{t}</div>
                 {list.length === 0
-                  ? <div className="small">No players listed yet. Reports usually post Wednesday–Friday.</div>
+                  ? <div className="small">Nobody listed.</div>
                   : list.map((i) => <div key={i.name} className="small" style={{ color: 'var(--text2)' }}>{i.name} ({i.pos}) · <b>{i.status}</b>{i.injury ? ` · ${i.injury}` : ''}</div>)}
               </div>
             )

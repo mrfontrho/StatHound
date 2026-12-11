@@ -19,19 +19,27 @@ def ordinal(n: int | float | None) -> str:
     return f"{n}{suf}"
 
 
+def signed(v: float, digits: int, suffix: str = "") -> str:
+    """'+0.12', '−0.12', or '0.00' when it rounds to zero (never '−0.0'). Unicode minus."""
+    r = round(float(v), digits)
+    if r == 0:
+        return f"{0:.{digits}f}{suffix}"
+    return f"{r:+.{digits}f}{suffix}".replace("-", "−")
+
+
 def fmt(metric_or_unit: str, v) -> str:
     if v is None or (isinstance(v, float) and (math.isnan(v) or math.isinf(v))):
         return "—"
     unit = BY_ID[metric_or_unit].unit if metric_or_unit in BY_ID else metric_or_unit
     if unit == "pct":
         x = v * 100
-        return f"{x:+.1f}%" if metric_or_unit in ("proe", "croe", "cpoe_pct") else f"{x:.1f}%"
+        return signed(x, 1, "%") if metric_or_unit in ("proe", "croe", "cpoe_pct") else f"{x:.1f}%"
     if unit == "epa":
-        return f"{v:+.2f}".replace("-", "−")
+        return signed(v, 2)
     if unit == "sec":
         return f"{v:.1f}s"
     if unit == "cpoe":
-        return f"{v:+.1f}"
+        return signed(v, 1)
     return f"{v:.1f}"
 
 

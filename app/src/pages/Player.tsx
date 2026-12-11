@@ -1,19 +1,21 @@
 import { useState } from 'react'
 import { PctBar, WeekBars } from '../charts'
 import { fmt, href, ordinal, useData, useFollow } from '../lib'
-import type { PlayerView, SearchIndex } from '../types'
+import type { PlayerTable, PlayerView, SearchIndex } from '../types'
 import { ChipRow, ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
 
 const POS = ['QB', 'RB', 'WR', 'TE'] as const
 
 export function PlayersList() {
-  const { data, error } = useData<SearchIndex>('search.json')
+  const { data: idx } = useData<SearchIndex>('search.json')
   const [pos, setPos] = useState<(typeof POS)[number]>('WR')
+  const { data, error } = useData<PlayerTable>(`players/${pos}.json`)
+  const [sort, setSort] = useState<string>('vol')
+  const [all, setAll] = useState(false)
   const { follow } = useFollow()
   if (error) return <><Header back={false} /><main><ErrorBox msg={error} /></main></>
-  if (!data) return <><Header back={false} /><main><Loading /></main></>
-  const followed = data.players.filter((p) => follow.players.includes(p.id))
-  const list = data.players.filter((p) => p.pos === pos).sort((a, b) => b.vol - a.vol).slice(0, 60)
+  const followed = idx ? idx.players.filter((p) => follow.players.includes(p.id)) : []
+  const rows = data ? [...data.rows].sort((a, b) => sort === 'vol' ? b.vol - a.vol : ((b.p[sort] ?? -1) - (a.p[sort] ?? -1))) : []
   return (
     <>
       <Header back={false} />
@@ -30,11 +32,31 @@ export function PlayersList() {
             </div>
           </>
         )}
-        <Segmented label="Position" value={pos} onChange={setPos} options={POS.map((p) => [p, p])} />
-        <p className="note">Sorted by volume (dropbacks, touches or targets).</p>
-        <div className="card" style={{ padding: '4px 14px' }}>
-          {list.map((p) => <PlayerLink key={p.id} p={p} />)}
-        </div>
+        <Segmented label="Position" value={pos} onChange={(p) => { setPos(p); setSort('vol') }} options={POS.map((p) => [p, p])} />
+        {!data ? <Loading /> : (
+          <section className="card" style={{ padding: '8px 10px', overflowX: 'auto' }}>
+            <p className="cap" style={{ padding: '0 4px' }}>Qualified {pos}s (at least {data.minSample}). Small text = percentile vs {pos}s. Tap a header to sort. <span className="badge">changing</span> = notable shift over the last 4 games.</p>
+            <table className="tbl">
+              <thead><tr>
+                <th><button aria-pressed={sort === 'vol'} onClick={() => setSort('vol')}>Player{sort === 'vol' ? ' ↓' : ''}</button></th>
+                {data.cols.map((c) => <th key={c.id}><button aria-pressed={sort === c.id} onClick={() => setSort(c.id)}>{c.label}{sort === c.id ? ' ↓' : ''}</button></th>)}
+              </tr></thead>
+              <tbody>
+                {(all ? rows : rows.slice(0, 40)).map((r) => (
+                  <tr key={r.id}>
+                    <td style={{ whiteSpace: 'normal' }}><a href={href('player', r.id)}><b>{r.name}</b>{r.notable.length > 0 && <span className="badge" title={r.notable.join(', ')}>changing</span>}<span className="sub">{r.team}</span></a></td>
+                    {data.cols.map((c) => {
+                      const p = r.p[c.id]
+                      const t = c.polarity === 'role' || c.polarity === 'style' ? 'role' : p == null ? 'mid' : p >= 60 ? 'good' : p <= 40 ? 'bad' : 'mid'
+                      return <td key={c.id} className="num" style={{ color: t === 'good' ? 'var(--good)' : t === 'bad' ? 'var(--bad)' : undefined }}>{fmt(c.unit, r.v[c.id])}<span className="sub">{p == null ? '' : ordinal(p)}</span></td>
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {rows.length > 40 && <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setAll(!all)} aria-expanded={all}>{all ? 'Show top 40' : `Show all ${rows.length}`}</button>}
+          </section>
+        )}
       </main>
     </>
   )
@@ -74,7 +96,7 @@ export default function PlayerPage({ id }: { id: string }) {
         {data.next && (
           <a className="card accent" href={href('matchup', data.next.game_id)} style={{ display: 'block' }}>
             <div className="card-head"><h2>Next: {data.next.home ? 'vs' : '@'} {data.next.opp} · {data.next.weekday}</h2><span className="chev">›</span></div>
-            <p className="cap">How {data.next.opp} defends what {data.name.split(' ').slice(-1)[0]} does. Blue = this defense ranks poorly here (a soft spot); orange = a strength.</p>
+            <p className="cap">Season numbers for how {data.next.opp} defends what {data.name.split(' ').slice(-1)[0]} does. Blue = a soft spot (good for him); orange = a strength.</p>
             {data.next.rows.map((r) => (
               <div key={r.label} className="row" style={{ fontSize: 13, padding: '4px 0' }}>
                 <span className="grow">{r.label}</span>
@@ -85,15 +107,16 @@ export default function PlayerPage({ id }: { id: string }) {
         )}
 
         <section className="card">
-          <div className="card-head"><h2>Recent change</h2><InfoButton topic="change" /></div>
-          <p className="cap">Last 4 games vs the 4 before. "Notable" means the shift is bigger than normal week-to-week noise.</p>
+          <div className="card-head"><h2>Recent change: last 4 games</h2><InfoButton topic="change" /></div>
+          <p className="cap">Last 4 games vs the 4 before, with a ± range for normal week-to-week noise. "Notable" = the change is bigger than that range.</p>
           {data.change.length === 0 && <p className="small">Needs at least 6 games.</p>}
           <div className="grid2" style={{ marginTop: 8 }}>
             {data.change.map((c) => (
               <div key={c.metric} className="stat">
                 <div className="small">{c.label}</div>
                 <div style={{ fontWeight: 700, fontSize: 18 }}>{c.now}</div>
-                <div className="small" style={{ color: c.notable ? 'var(--text)' : undefined }}>{c.delta}{c.notable ? ' · notable' : ''}</div>
+                <div className="small">was {c.prior}</div>
+                <div className="small" style={{ color: c.notable ? 'var(--text)' : undefined }}>{c.delta}{c.notable && <span className="badge">notable</span>}</div>
               </div>
             ))}
           </div>
@@ -103,7 +126,7 @@ export default function PlayerPage({ id }: { id: string }) {
         <section className="card">
           <div className="card-head"><h2>Week by week</h2><InfoButton topic="trend" /></div>
           <ChipRow label="Metric" value={m.id} onChange={(v) => { setMetric(v); }} options={data.seriesMetrics.map((s) => [s.id, s.label])} />
-          <WeekBars points={points} throughWeek={data.throughWeek} unit={m.unit} polarity={m.polarity} season={data.season[m.id] ?? null} onPick={(w) => setPicked(picked === w ? null : w)} picked={picked} />
+          <WeekBars points={points} throughWeek={data.throughWeek} unit={m.unit} season={data.season[m.id] ?? null} onPick={(w) => setPicked(picked === w ? null : w)} picked={picked} />
           <div className="small" style={{ minHeight: 36, marginTop: 6 }}>
             {pickedWeek
               ? <>Week {picked} vs {String(pickedWeek.opp)}: <b>{fmt(m.unit, pickedWeek[m.id] as number | null)}</b> {m.label.toLowerCase()}{pickedLog ? ` · ${pickedLog.line}` : ''}</>
@@ -112,7 +135,7 @@ export default function PlayerPage({ id }: { id: string }) {
         </section>
 
         <section className="card">
-          <div className="card-head"><h2>Percentiles vs {data.pos}s</h2><InfoButton topic="percentile" /></div>
+          <div className="card-head"><h2>Season percentiles vs {data.pos}s</h2><InfoButton topic="percentile" /></div>
           <p className="cap">
             {data.qualified
               ? `Ranked against ${data.nQualified} ${data.pos}s with at least ${data.minSample}.`

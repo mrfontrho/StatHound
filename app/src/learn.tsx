@@ -17,12 +17,12 @@ const BODY: Record<string, ReactNode> = {
   colors: (
     <>
       <ul className="explain">
-        <li><span className="rk good sm">4th</span><span><b>Blue = better than average.</b> Team ranks 1st–10th, player percentiles 60+.</span></li>
-        <li><span className="rk bad sm">27th</span><span><b>Orange = worse than average.</b> Team ranks 23rd–32nd, percentiles 40 and below.</span></li>
+        <li><span className="rk good sm">4th</span><span><b>Blue = good news for the team or player on screen.</b> Their own unit ranks 1st–10th or percentile 60+, <b>or an opponent unit ranks 23rd–32nd</b> (a soft spot).</span></li>
+        <li><span className="rk bad sm">27th</span><span><b>Orange = bad news for them.</b> Their own unit ranks 23rd–32nd or percentile 40 and below, or an opponent unit ranks 1st–10th.</span></li>
         <li><span className="rk mid sm">15th</span><span><b>Grey = middle of the pack</b>, or a <b>role</b> stat (how much a player is used), where more isn't automatically better.</span></li>
         <li><span className="rk sm" style={{ background: 'linear-gradient(90deg, var(--run), var(--pass))', color: '#fff' }}>style</span><span><b>Teal ↔ violet = style</b> (run ↔ pass). Neither is good or bad on its own.</span></li>
       </ul>
-      <p className="note">Teams get <b>ranks</b> out of 32 (1st = best for that side; for a defense, allowing the least). Players get <b>percentiles</b> against qualified players at their position. Garbage time (win probability below 10% or above 90%) is excluded from team stats.</p>
+      <p className="note">So a 32nd-ranked defense is orange on its own team page and blue next to the offense about to face it: same fact, seen from each side. Teams get <b>ranks</b> out of 32 (1st = best for that side; for a defense, allowing the least). Players get <b>percentiles</b> against qualified players at their position. Garbage time (win probability below 10% or above 90%) is excluded from team stats.</p>
     </>
   ),
   trend: (
@@ -43,20 +43,22 @@ const BODY: Record<string, ReactNode> = {
         <li><N n={2} /><span><b>The solid line is a 3-game average.</b> It smooths the noise. Its direction is the trend.</span></li>
         <li><N n={3} /><span><b>The dashed line is the season average.</b> A solid line above it means running hot lately.</span></li>
       </ol>
-      <p className="note">Efficiency stats color bars blue (above his season average) or orange (below). Role stats stay grey.</p>
+      <p className="note">Bars are one neutral color: good or bad is judged against the league in the percentiles card, not against his own average.</p>
     </>
   ),
   matchup: (
     <>
       <div className="pair" style={{ background: 'var(--inset)', borderRadius: 12, padding: '10px 12px' }}>
-        <span className="rk good">4th</span>
-        <div><div className="lbl">Pass EPA / dropback</div><div className="bar"><span className="mid" /><span className="fill" style={{ left: '13%', width: '37%' }} /></div></div>
-        <span className="rk bad">27th</span>
+        <div className="pv"><span className="rk good">4th</span><span className="num">+0.18</span></div>
+        <div><div className="lbl">Pass EPA / dropback</div><div className="bar"><span className="mid" /><span className="fill" style={{ left: '13%', width: '37%', background: 'var(--good)' }} /></div></div>
+        <div className="pv"><span className="rk good">27th</span><span className="num">+0.15</span></div>
       </div>
       <ul className="explain">
-        <li><span className="dot" /><span><b>Left chip:</b> the offense's rank. <b>Right chip:</b> the rank of the defense it faces. Both are out of 32, and 1st is best for that side.</span></li>
-        <li><span className="dot" /><span><b>The bar leans toward the side that ranks better.</b> A long bar to the left means the offense's strength meets the defense's weakness.</span></li>
-        <li><span className="dot" /><span><b>Schedule-adjusted</b> ranks correct for how good each unit's past opponents were (applies to the first four rows).</span></li>
+        <li><span className="dot" /><span><b>Left:</b> the offense's rank and value. <b>Right:</b> the defense's rank and the value it allows. Out of 32; 1st is best for that unit.</span></li>
+        <li><span className="dot" /><span><b>Colors are from the offense's point of view.</b> A 27th-ranked defense is blue here because it's good news for the offense.</span></li>
+        <li><span className="dot" /><span><b>The bar leans toward the side with the edge</b>: blue when the offense has it, orange when the defense does, grey when it's close. Check the values too: teams bunch together, so a few ranks can be a tiny gap.</span></li>
+        <li><span className="dot" /><span><b>Schedule-adjusted</b> ranks (marked "adj.") correct for how good each unit's past opponents were. On by default from Week 6.</span></li>
+        <li><span className="dot" /><span><b>Biggest mismatches</b> on This Week rank games by offense EPA/play over average plus the defense's EPA allowed over average, both schedule-adjusted.</span></li>
         <li><span className="dot" /><span><b>It isn't a prediction.</b> It shows where past performance lines up. Check the context card for recent form, schedule strength and injuries.</span></li>
       </ul>
     </>
@@ -67,7 +69,8 @@ const BODY: Record<string, ReactNode> = {
       <li><span className="dot" /><span>The big number is a <b>rank among 32 teams in that one area</b> (1st = best), based on EPA per attempt. For a defense, <b>orange = gives up a lot there; blue = shuts it down</b>. For an offense, blue = one of the best at attacking that area.</span></li>
       <li><span className="dot" /><span>Ranks are within each area, because some areas are naturally harder: screens behind the line lose EPA for almost everyone, so a −0.10 there can still rank poorly. Tap a cell for the raw EPA and sample size.</span></li>
       <li><span className="dot" /><span>The small % shows <b>how often the offense throws or runs there</b>. Orange cells with a high share are where a strength meets a weakness.</span></li>
-      <li><span className="dot" /><span>Small samples are pulled toward the league average and drawn fainter, so one long completion can't paint a cell orange.</span></li>
+      <li><span className="dot" /><span>Small samples are pulled toward the league average and drawn fainter. <b>Hatched cells have fewer than 15 plays</b> (20 on the pass-rate grid) and get no color: too few to read.</span></li>
+      <li><span className="dot" /><span>On matchup screens, colors follow the offense's point of view: <b>blue = a soft spot</b> in the defense.</span></li>
     </ul>
   ),
   percentile: (
@@ -80,7 +83,8 @@ const BODY: Record<string, ReactNode> = {
   change: (
     <ul className="explain">
       <li><span className="dot" /><span>Compares his <b>last 4 games with the 4 before</b>.</span></li>
-      <li><span className="dot" /><span>A change is called out only if it's larger than <b>1.5× its normal game-to-game noise</b> (standard error). Otherwise it reads "steady", even if the number moved.</span></li>
+      <li><span className="dot" /><span>The <b>± range</b> is about two standard errors: how much the number moves from noise alone. A change is marked <b>notable</b> only if it's bigger than that range.</span></li>
+      <li><span className="dot" /><span>The bar is strict on purpose: with hundreds of players, a looser test would flag dozens of changes that are just noise.</span></li>
       <li><span className="dot" /><span>Needs at least 6 games played.</span></li>
     </ul>
   ),

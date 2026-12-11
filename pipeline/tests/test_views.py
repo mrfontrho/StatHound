@@ -87,3 +87,35 @@ def test_view_sizes(meta):
     for sub, limit in (("matchup", 60_000), ("team", 40_000), ("player", 25_000), ("week", 40_000)):
         for f in (DATA / sub).glob("*.json"):
             assert f.stat().st_size < limit, (f.name, f.stat().st_size)
+
+
+def test_week_v2_fields():
+    meta = json.loads((DATA / "meta.json").read_text())
+    w = json.loads((DATA / f"week/{meta['upcomingWeek']}.json").read_text())
+    assert 1 <= len(w["spotlight"]) <= 4
+    teams = [p["team"] for p in w["featured"]]
+    assert len(teams) == len(set(teams)), "featured players must be one per team"
+    for p in w["featured"]:
+        assert p["pct"] >= 60 and p["oppRank"] >= 22
+    for g in w["games"]:
+        assert len(g["edges"]) == 2
+        for e in g["edges"]:
+            assert 1 <= e["o"] <= 32 and 1 <= e["d"] <= 32
+    # spotlight is ordered by EPA edge
+    by = {g["game_id"]: g for g in w["games"]}
+    mm = [by[s["game_id"]]["mismatch"] for s in w["spotlight"] if s["kind"] == "mismatch"]
+    assert mm == sorted(mm, reverse=True)
+
+
+def test_tables():
+    t = json.loads((DATA / "teams.json").read_text())
+    assert len(t["rows"]) == 32
+    for pos in ("QB", "RB", "WR", "TE"):
+        p = json.loads((DATA / f"players/{pos}.json").read_text())
+        assert p["rows"] and len(p["cols"]) == 3
+
+
+def test_no_negative_zero():
+    import glob
+    for f in glob.glob(str(DATA / "player/*.json"))[:100]:
+        assert "−0.0\"" not in open(f).read() and "−0.00\"" not in open(f).read()

@@ -1,36 +1,93 @@
 import { useState } from 'react'
 import { GapStrip, LineTrend, ProeGrid, ZoneGrid } from '../charts'
-import { href, ordinal, rankTier, useData, useFollow } from '../lib'
-import type { Meta, TeamView } from '../types'
+import { fmt, href, oppTier, ordinal, rankTier, useData, useFollow } from '../lib'
+import type { TeamsTable, TeamView } from '../types'
 import { ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
 
+type SortKey = 'offAdj' | 'defAdj' | 'offSucc' | 'defSucc' | 'proe' | 'net'
+
+/** Offense vs defense scatter: x = offense EPA/play over average, y = defense EPA allowed under average (up = better). */
+function Quadrant({ rows, follow }: { rows: TeamsTable['rows']; follow: string[] }) {
+  const W = 340, H = 300, P = 26
+  const xs = rows.map((r) => r.offAdj), ys = rows.map((r) => -r.defAdj)
+  const m = Math.max(...xs.map(Math.abs), ...ys.map(Math.abs)) * 1.15
+  const x = (v: number) => P + ((v + m) / (2 * m)) * (W - 2 * P)
+  const y = (v: number) => H - P - ((v + m) / (2 * m)) * (H - 2 * P)
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label="Scatter of offense versus defense efficiency for all 32 teams">
+      <line x1={x(0)} x2={x(0)} y1={P - 10} y2={H - P} stroke="var(--line2)" />
+      <line x1={P} x2={W - P + 10} y1={y(0)} y2={y(0)} stroke="var(--line2)" />
+      <text x={W - P} y={P - 12} textAnchor="end" fontSize="10" fill="var(--good)">good O, good D</text>
+      <text x={P} y={P - 12} fontSize="10" fill="var(--muted)">good D only</text>
+      <text x={W - P} y={H - 6} textAnchor="end" fontSize="10" fill="var(--muted)">good O only</text>
+      <text x={P} y={H - 6} fontSize="10" fill="var(--bad)">bad O, bad D</text>
+      <text x={W - P + 8} y={y(0) - 4} textAnchor="end" fontSize="9" fill="var(--faint)">offense →</text>
+      <text x={x(0) + 4} y={P - 2} fontSize="9" fill="var(--faint)">↑ defense</text>
+      {rows.map((r) => {
+        const f = follow.includes(r.team)
+        return (
+          <a key={r.team} href={href('team', r.team)}>
+            <circle cx={x(r.offAdj)} cy={y(-r.defAdj)} r={f ? 5 : 3.5} fill={f ? 'var(--accent)' : 'var(--text2)'} />
+            <text x={x(r.offAdj) + 5} y={y(-r.defAdj) + 3} fontSize="9" fill="var(--text2)">{r.team}</text>
+          </a>
+        )
+      })}
+    </svg>
+  )
+}
+
 export function TeamsList() {
-  const { data: meta, error } = useData<Meta>('meta.json')
+  const { data, error } = useData<TeamsTable>('teams.json')
   const { follow } = useFollow()
+  const [sort, setSort] = useState<SortKey>('net')
+  const [view, setView] = useState<'table' | 'chart'>('table')
   if (error) return <><Header back={false} /><main><ErrorBox msg={error} /></main></>
-  if (!meta) return <><Header back={false} /><main><Loading /></main></>
-  const ids = Object.keys(meta.teams).sort((a, b) => meta.teams[a].localeCompare(meta.teams[b]))
-  const sorted = [...ids.filter((t) => follow.teams.includes(t)), ...ids.filter((t) => !follow.teams.includes(t))]
+  if (!data) return <><Header back={false} /><main><Loading /></main></>
+  const val = (r: TeamsTable['rows'][number], k: SortKey) =>
+    k === 'net' ? r.offAdj - r.defAdj : k === 'defAdj' || k === 'defSucc' ? -(r[k] as number) : (r[k] ?? 0) as number
+  const rows = [...data.rows].sort((a, b) => val(b, sort) - val(a, sort))
+  const H = ({ k, children }: { k: SortKey; children: string }) => (
+    <th><button aria-pressed={sort === k} onClick={() => setSort(k)}>{children}{sort === k ? ' ↓' : ''}</button></th>
+  )
   return (
     <>
       <Header back={false} />
       <main>
-        <h1 style={{ fontSize: 22, margin: '4px 0 12px' }}>Teams</h1>
-        <div className="card" style={{ padding: '4px 14px' }}>
-          {sorted.map((t) => (
-            <a key={t} className="list-link" href={href('team', t)}>
-              <b style={{ width: 44 }}>{t}</b>
-              <span className="grow">{meta.teams[t]}</span>
-              {follow.teams.includes(t) && <span style={{ color: 'var(--accent)' }}><Icon name="star" size={16} fill /></span>}
-              <span className="small">{meta.records[t]}</span>
-              <span className="chev">›</span>
-            </a>
-          ))}
-        </div>
+        <h1 style={{ fontSize: 22, margin: '4px 0 8px' }}>Teams</h1>
+        <Segmented label="View" value={view} onChange={setView} options={[['table', 'Table'], ['chart', 'Offense vs defense']]} />
+        {view === 'chart' ? (
+          <section className="card">
+            <div className="card-head"><h2>Offense vs defense</h2><InfoButton topic="epa" /></div>
+            <p className="cap">EPA per play vs league average, schedule-adjusted. Right = better offense; up = better defense. Tap a team.</p>
+            <Quadrant rows={data.rows} follow={follow.teams} />
+          </section>
+        ) : (
+          <section className="card" style={{ padding: '8px 10px', overflowX: 'auto' }}>
+            <p className="cap" style={{ padding: '0 4px' }}>EPA/play vs average, schedule-adjusted (defense: lower allowed = better). Tap a header to sort; small text is the rank.</p>
+            <table className="tbl">
+              <thead><tr><th>Team</th><H k="net">Net</H><H k="offAdj">Off</H><H k="defAdj">Def</H><H k="offSucc">Off SR</H><H k="proe">PROE</H></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.team}>
+                    <td><a href={href('team', r.team)}><b>{r.team}</b>{follow.teams.includes(r.team) && <span style={{ color: 'var(--accent)' }}> ★</span>}<span className="sub">{r.record}</span></a></td>
+                    <td className="num">{fmt('epa', r.offAdj - r.defAdj)}</td>
+                    <td className="num" style={{ color: tierColor(rankTier(r.rk.offAdj)) }}>{fmt('epa', r.offAdj)}<span className="sub">{ordinal(r.rk.offAdj)}</span></td>
+                    <td className="num" style={{ color: tierColor(rankTier(r.rk.defAdj)) }}>{fmt('epa', r.defAdj)}<span className="sub">{ordinal(r.rk.defAdj)}</span></td>
+                    <td className="num" style={{ color: tierColor(rankTier(r.rk.offSucc)) }}>{fmt('pct', r.offSucc)}<span className="sub">{ordinal(r.rk.offSucc)}</span></td>
+                    <td className="num" style={{ color: 'var(--text2)' }}>{fmt('pct', r.proe, true)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+        <p className="note">Through Week {data.throughWeek}. Garbage time excluded. PROE is style (pass rate over expected), not good or bad.</p>
       </main>
     </>
   )
 }
+
+const tierColor = (t: string) => (t === 'good' ? 'var(--good)' : t === 'bad' ? 'var(--bad)' : undefined)
 
 export default function TeamPage({ abbr }: { abbr: string }) {
   const { data, error } = useData<TeamView>(`team/${abbr}.json`)
@@ -117,13 +174,13 @@ export default function TeamPage({ abbr }: { abbr: string }) {
         {upcoming.length > 0 && (
           <section className="card">
             <h2>Upcoming</h2>
-            <p className="cap">Opponent ranks in EPA/play: their offense / their defense.</p>
+            <p className="cap">Opponent's rank in EPA/play: their offense, then their defense. Blue = a weak opponent unit (good for {data.team}).</p>
             {upcoming.map((g) => (
               <a key={g.game_id} className="list-link" href={href('matchup', g.game_id)}>
                 <span className="small" style={{ width: 40, whiteSpace: 'nowrap' }}>Wk {g.week}</span>
                 <span className="grow"><b>{g.home ? 'vs' : '@'} {g.opp}</b></span>
-                <Rank r={g.oppOffRank} tier={rankTier(g.oppOffRank)} small />
-                <Rank r={g.oppDefRank} tier={rankTier(g.oppDefRank)} small />
+                <Rank r={g.oppOffRank} tier={oppTier(g.oppOffRank)} small />
+                <Rank r={g.oppDefRank} tier={oppTier(g.oppDefRank)} small />
                 <span className="chev">›</span>
               </a>
             ))}

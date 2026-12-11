@@ -1,15 +1,35 @@
-import { href, kickoff, ordinal, rankTier, useData, useFollow, useLocalFlag } from '../lib'
-import type { Meta, Week as WeekT, WeekGame } from '../types'
-import { ErrorBox, Header, Icon, Loading, Rank } from '../ui'
+import { href, kickoff, oppTier, ordinal, rankTier, useData, useFollow, useLocalFlag } from '../lib'
+import type { Edge, Meta, Week as WeekT, WeekGame } from '../types'
+import { ErrorBox, Header, Icon, InfoButton, Loading, Rank } from '../ui'
 
-function GapLine({ g }: { g: WeekGame }) {
+/** One offense-vs-defense line, from the offense's point of view (blue = good for that offense). */
+function EdgeLine({ e }: { e: Edge }) {
   return (
-    <div className="row" style={{ fontSize: 13 }}>
-      <span className="grow">{g.gap.label}</span>
-      <Rank r={g.gap.oRank} tier={rankTier(g.gap.oRank)} small />
+    <div className="row" style={{ fontSize: 13, gap: 6 }}>
+      <span className="grow"><b>{e.off}</b> offense vs <b>{e.def}</b> D</span>
+      <Rank r={e.o} tier={rankTier(e.o)} small />
       <span className="small">vs</span>
-      <Rank r={g.gap.dRank} tier={rankTier(g.gap.dRank)} small />
+      <Rank r={e.d} tier={oppTier(e.d)} small />
     </div>
+  )
+}
+
+function Spotlight({ g, kind }: { g: WeekGame; kind: 'mismatch' | 'clash' }) {
+  // mismatch: the side with the largest edge; clash: the side where offense and defense are both strong (smallest edge)
+  const e = g.edges.reduce((a, b) => (kind === 'clash' ? (a.o + a.d <= b.o + b.d ? a : b) : (a.edge >= b.edge ? a : b)))
+  return (
+    <a className="card accent game" href={href('matchup', g.game_id)}>
+      <div className="teams">
+        <span><b style={{ fontSize: 19 }}>{g.away}</b> <span className="small">{g.awayRecord} at</span> <b style={{ fontSize: 19 }}>{g.home}</b> <span className="small">{g.homeRecord}</span></span>
+        <span className="chev">›</span>
+      </div>
+      <div className="small">{kickoff(g.gameday, g.gametime, g.weekday)}{g.line ? ` · ${g.line}` : ''}</div>
+      {kind === 'clash' && <div style={{ fontSize: 13, marginTop: 6, fontWeight: 600 }}>Strength vs strength</div>}
+      <div style={{ fontSize: 13, marginTop: 6 }}>
+        <b>{e.off}</b> offense: {e.oVal} EPA/play vs average ({ordinal(e.o)} of 32)<br />
+        <b>{e.def}</b> defense: {e.dVal} EPA/play allowed vs average ({ordinal(e.d)} of 32)
+      </div>
+    </a>
   )
 }
 
@@ -21,9 +41,11 @@ export default function WeekPage({ week }: { week?: number }) {
   const { follow } = useFollow()
   if (me || error) return <><Header back={false} /><main><ErrorBox msg={me || error || ''} /></main></>
   if (!meta || !data) return <><Header back={false} /><main><Loading /></main></>
-  const idx = meta.weeks.indexOf(data.week)
-  const pinned = data.games.find((g) => g.game_id === data.pinned)!
+  const byId = new Map(data.games.map((g) => [g.game_id, g]))
+  const spot = (data.spotlight ?? [{ game_id: data.pinned, kind: 'mismatch' as const }]).filter((s) => byId.has(s.game_id))
+  const spotIds = new Set(spot.map((s) => s.game_id))
   const followedTeams = data.games.filter((g) => follow.teams.includes(g.away) || follow.teams.includes(g.home))
+  const rest = data.games.filter((g) => !spotIds.has(g.game_id))
   return (
     <>
       <Header back={false} />
@@ -31,40 +53,34 @@ export default function WeekPage({ week }: { week?: number }) {
         {tips && (
           <section className="card accent">
             <div className="card-head">
-              <h2>New here? Three things to know</h2>
+              <h2>New here? Four things to know</h2>
               <button className="iconbtn" aria-label="Dismiss tips" onClick={() => setTips(false)}><Icon name="close" size={18} /></button>
             </div>
             <ul className="explain" style={{ fontSize: 13, marginTop: 8 }}>
-              <li><span className="rk good sm">4th</span><span><b>Blue = better than average, orange = worse.</b> Grey is middle-of-pack or a usage stat.</span></li>
-              <li><span className="rk mid sm">1st</span><span><b>Team ranks run 1st–32nd</b> (1st = best). Players get percentiles vs their position.</span></li>
-              <li><span style={{ color: 'var(--muted)' }}><Icon name="info" size={20} /></span><span>Tap <b>ⓘ</b> on any chart for a quick "how to read".</span></li>
+              <li><span className="rk good sm">4th</span><span><b>Blue = good news for the team or player you're looking at; orange = bad news.</b> Grey is middle-of-pack or a usage stat.</span></li>
+              <li><span className="rk mid sm">1st</span><span><b>Ranks run 1st–32nd per unit, 1st = best.</b> A defense ranked 32nd is the worst defense, so it shows <b>blue</b> next to the offense facing it.</span></li>
+              <li><span className="rk role sm">95</span><span>Players get <b>percentiles</b> vs their position (95 = better than 95%).</span></li>
+              <li><span style={{ color: 'var(--muted)' }}><Icon name="info" size={20} /></span><span>Tap <b>ⓘ</b> on any card for a quick "how to read".</span></li>
             </ul>
-            <a className="link" href={href('learn')} style={{ display: 'inline-block', marginTop: 10, padding: '6px 0' }}>Open the Learn tab →</a>
           </section>
         )}
 
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <a className="iconbtn" aria-label="Previous week" href={idx > 0 ? href('week', meta.weeks[idx - 1]) : undefined} style={{ opacity: idx > 0 ? 1 : 0.3, border: '1px solid var(--line2)' }}>‹</a>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontWeight: 700, fontSize: 18 }}>Week {data.week} matchups</div>
-            <div className="small">{data.games.length} games · ranks through Week {data.throughWeek}</div>
-          </div>
-          <a className="iconbtn" aria-label="Next week" href={idx < meta.weeks.length - 1 ? href('week', meta.weeks[idx + 1]) : undefined} style={{ opacity: idx < meta.weeks.length - 1 ? 1 : 0.3, border: '1px solid var(--line2)' }}>›</a>
-        </div>
+        <nav className="weekchips" aria-label="Week">
+          {meta.weeks.map((w) => <a key={w} href={href('week', w)} aria-current={w === data.week ? 'page' : undefined}>Wk {w}</a>)}
+        </nav>
+        <div className="small" style={{ marginBottom: 4 }}>Week {data.week} · {data.games.length} games · all stats through Week {data.throughWeek}</div>
 
-        <h2 className="section-title">Biggest mismatch this week</h2>
-        <a className="card accent game" href={href('matchup', pinned.game_id)}>
-          <div className="teams"><span><b style={{ fontSize: 20 }}>{pinned.away}</b> <span className="small">{pinned.awayRecord} at</span> <b style={{ fontSize: 20 }}>{pinned.home}</b> <span className="small">{pinned.homeRecord}</span></span></div>
-          <div className="small">{kickoff(pinned.gameday, pinned.gametime, pinned.weekday)}{pinned.line ? ` · Line: ${pinned.line}` : ''}</div>
-          <div className="small" style={{ marginTop: 4 }}>Largest gap between an offense's rank and the defense it faces:</div>
-          <GapLine g={pinned} />
-          <span className="link">Open matchup →</span>
-        </a>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <h2 className="section-title">Biggest mismatches</h2>
+          <InfoButton topic="matchup" />
+        </div>
+        <p className="note" style={{ marginTop: -4 }}>Largest gap between an offense's EPA per play and the defense it faces, both adjusted for schedule, garbage time excluded.</p>
+        {spot.map((s) => <Spotlight key={s.game_id} g={byId.get(s.game_id)!} kind={s.kind} />)}
 
         {data.featured.length > 0 && (
           <section className="card">
-            <h2>Players facing a weak spot</h2>
-            <p className="cap">Strong player percentile at his position + an opponent that ranks low against that position.</p>
+            <h2>Efficient players vs a weak spot</h2>
+            <p className="cap">Top 40% at their position in efficiency, with a big role, facing a bottom-third defense at that position. One per team.</p>
             <div style={{ marginTop: 6 }}>
               {data.featured.map((p) => (
                 <a key={p.id} className="list-link" href={href('player', p.id)}>
@@ -73,7 +89,6 @@ export default function WeekPage({ week }: { week?: number }) {
                     <div className="small" style={{ color: 'var(--text2)' }}>{p.stat}</div>
                     <div className="small" style={{ color: 'var(--text2)' }}>{p.opp}</div>
                   </div>
-                  <Rank tier={p.oppTier} small>{`Opp ${ordinal(p.oppRank)}`}</Rank>
                   <span className="chev">›</span>
                 </a>
               ))}
@@ -84,9 +99,10 @@ export default function WeekPage({ week }: { week?: number }) {
         {followedTeams.length > 0 && <h2 className="section-title">Teams you follow</h2>}
         {followedTeams.map((g) => <GameCard key={g.game_id} g={g} />)}
 
-        <h2 className="section-title">All games</h2>
-        {data.games.map((g) => <GameCard key={g.game_id} g={g} />)}
-        <p className="note">Lines are market point spreads and totals from nflverse schedules, shown as context when available.</p>
+        <h2 className="section-title">Other games</h2>
+        <p className="note" style={{ marginTop: -4 }}>Each line: offense rank vs the defense it faces (EPA/play, schedule-adjusted). Blue = good for that offense.</p>
+        {rest.map((g) => <GameCard key={g.game_id} g={g} />)}
+        <p className="note">Lines are market point spreads and totals from nflverse schedules, shown as context.</p>
       </main>
     </>
   )
@@ -94,12 +110,12 @@ export default function WeekPage({ week }: { week?: number }) {
 
 function GameCard({ g }: { g: WeekGame }) {
   return (
-    <a className="card game" href={href('matchup', g.game_id)} style={{ padding: '12px 14px' }}>
+    <a className={`card game${g.final ? ' final' : ''}`} href={href('matchup', g.game_id)} style={{ padding: '12px 14px' }}>
       <div className="teams">
         <span><b>{g.away}</b> <span className="small">{g.awayRecord} @</span> <b>{g.home}</b> <span className="small">{g.homeRecord}</span></span>
-        <span className="small">{kickoff(g.gameday, g.gametime, g.weekday).split(' · ')[0]}</span>
+        <span className="small">{g.final ? `Final · ${g.final}` : kickoff(g.gameday, g.gametime, g.weekday).split(' · ')[0]}</span>
       </div>
-      <GapLine g={g} />
+      {g.edges.map((e) => <EdgeLine key={e.off} e={e} />)}
       {g.line && <div className="small" style={{ fontSize: 11 }}>Line: {g.line}</div>}
     </a>
   )

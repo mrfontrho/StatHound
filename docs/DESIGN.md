@@ -6,6 +6,9 @@
 
 ---
 
+## v0.5: built and revised after expert review
+v1 was built, then reviewed by an agent playing an analytics fan who is also a dataviz/UX expert. v2 carries the fixes: one color point of view, an EPA-based mismatch score, a stricter watch list and change detection, value-bearing rank pairs, sample-size hatching, and sortable Teams/Players tables. The full list is in `docs/reviews/v1-expert-review.md`.
+
 ## 0. What changed in v0.3, and why
 
 | Your direction | What I changed | Where I'm pushing back or adding |

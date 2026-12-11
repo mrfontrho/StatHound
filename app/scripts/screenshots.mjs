@@ -41,6 +41,12 @@ for (const [name, path] of routes) {
   await page.screenshot({ path: `${OUT}/${name}-${SCHEME}.png`, fullPage: true })
   console.log('shot', name)
 }
+// Teams scatter view
+await page.goto(`${BASE}#/teams`)
+await page.waitForLoadState('networkidle')
+await page.getByRole('tab', { name: 'Offense vs defense' }).click()
+await page.waitForTimeout(200)
+await page.screenshot({ path: `${OUT}/teams-chart-${SCHEME}.png`, fullPage: true })
 // Info sheet open on the matchup page
 await page.goto(`${BASE}#/matchup/${week.pinned}`)
 await page.waitForLoadState('networkidle')
