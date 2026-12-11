@@ -28,6 +28,18 @@ const routes = [
   ['search', 'search'],
 ]
 
+// NBA routes (if NBA data was built)
+let nba = null
+try {
+  const nm = JSON.parse(readFileSync('public/data/nba/meta.json', 'utf8'))
+  const day = JSON.parse(readFileSync(`public/data/nba/day/${nm.days[0]}.json`, 'utf8'))
+  const g = day.spotlight[0].game_id
+  const star = day.featured[0]?.id ?? readdirSync('public/data/nba/player')[0].replace('.json', '')
+  nba = { g, team: day.games.find((x) => x.game_id === g).home }
+  routes.push(['nba-home', 'nba'], ['nba-game', `nba/game/${g}`], ['nba-team', `nba/team/${nba.team}`], ['nba-player', `nba/player/${star}`],
+    ['nba-players', 'nba/players'], ['nba-teams', 'nba/teams'], ['nba-learn', 'nba/learn'], ['nba-learn-court', 'nba/learn/nba-court'])
+} catch { /* NBA not built */ }
+
 const browser = await chromium.launch()
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: SCHEME, isMobile: true, hasTouch: true })
 const page = await ctx.newPage()

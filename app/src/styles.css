@@ -137,3 +137,12 @@ ol.explain li, ul.explain li { display: flex; gap: 10px; }
 .weekchips a { flex: none; min-width: 44px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 18px; border: 1px solid var(--line2); font-size: 13px; color: var(--text2); text-decoration: none; padding: 0 12px; }
 .weekchips a[aria-current='page'] { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
 .btn.ghost { background: transparent; color: var(--text2); border: 1px solid var(--line2); font-weight: 600; min-height: 44px; }
+.league { display: flex; border: 1px solid var(--line2); border-radius: 16px; overflow: hidden; margin-right: 4px; }
+.league a { font-size: 12px; font-weight: 600; padding: 7px 10px; min-height: 32px; color: var(--text2); text-decoration: none; display: inline-flex; align-items: center; }
+.league a[aria-current='page'] { background: var(--text); color: var(--bg); }
+.zt { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+.zt td, .zt th { padding: 7px 4px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.zt th { font-size: 10px; color: var(--muted); font-weight: 600; border-top: 0; }
+.zt td:first-child, .zt th:first-child { text-align: left; }
+.zt tr[aria-selected='true'] td { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.zt .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }

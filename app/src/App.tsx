@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useRoute } from './lib'
 import LearnPage from './pages/Learn'
 import MatchupPage from './pages/Matchup'
@@ -6,11 +6,16 @@ import PlayerPage, { PlayersList } from './pages/Player'
 import SearchPage from './pages/Search'
 import TeamPage, { TeamsList } from './pages/Team'
 import WeekPage from './pages/Week'
-import { TabBar } from './ui'
+import { Loading, TabBar } from './ui'
+
+// NBA screens load on demand so NFL users don't download them.
+const NbaPage = lazy(() => import('./nba/Routes'))
+const NbaHomeLazy = lazy(() => import('./nba/Home'))
 
 function Page({ r }: { r: string[] }) {
   switch (r[0]) {
-    case undefined: return <WeekPage />
+    case 'nba': return <Suspense fallback={<Loading />}><NbaPage r={r} /></Suspense>
+    case undefined: return localStorage.getItem('sh-league') === 'nba' ? <Suspense fallback={<Loading />}><NbaHomeLazy /></Suspense> : <WeekPage />
     case 'week': return <WeekPage key={r[1]} week={Number(r[1])} />
     case 'matchup': return <MatchupPage key={r[1]} id={r[1]} />
     case 'teams': return <TeamsList />

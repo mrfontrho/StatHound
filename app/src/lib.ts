@@ -29,6 +29,13 @@ export function useRoute(): string[] {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash, () => '')
   return hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
 }
+/** Which league the current screen belongs to: NBA routes live under #/nba/... */
+export function useLeague(): 'nfl' | 'nba' {
+  return useRoute()[0] === 'nba' ? 'nba' : 'nfl'
+}
+/** Tier for a rank out of n teams (top third good, bottom third bad). */
+export const rankTierN = (r: number | null | undefined, n: number) => (r == null ? 'mid' : r <= Math.round(n / 3) ? 'good' : r > n - Math.round(n / 3) ? 'bad' : 'mid')
+export const oppTierN = (r: number | null | undefined, n: number) => (r == null ? 'mid' : rankTierN(n + 1 - r, n))
 export const href = (...parts: (string | number)[]) => '#/' + parts.map((p) => encodeURIComponent(String(p))).join('/')
 
 // ---------- formatting ----------

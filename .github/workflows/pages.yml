@@ -36,6 +36,9 @@ jobs:
       - name: Build data views
         working-directory: pipeline
         run: python -m stathound.build
+      - name: Build NBA data views
+        working-directory: pipeline
+        run: python -m stathound.nba.build
       - name: Data tests
         working-directory: pipeline
         run: python -m pytest -q

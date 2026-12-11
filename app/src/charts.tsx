@@ -1,18 +1,18 @@
 import { useState } from 'react'
-import { fmt, oppTier, ordinal, rankTier } from './lib'
+import { fmt, oppTierN, ordinal, rankTierN } from './lib'
 import type { GapCell, RankRow, Zone } from './types'
 import { Rank } from './ui'
 
 /** Offense rank (left) vs the defense it faces (right), from the offense's point of view:
  *  blue = good for the offense (a strong offense, or a weak defense). Bar leans to whichever side has the edge. */
-export function RankPair({ row, adj }: { row: RankRow; adj: boolean }) {
+export function RankPair({ row, adj, n = 32 }: { row: RankRow; adj: boolean; n?: number }) {
   const useAdj = adj && row.oAdj != null
   const o = useAdj ? row.oAdj! : row.o
   const d = useAdj ? row.dAdj! : row.d
-  const diff = ((d - o) / 31) * 50
+  const diff = ((d - o) / (n - 1)) * 50
   return (
     <div className="pair">
-      <div className="pv"><Rank r={o} tier={rankTier(o)} /><span className="num">{row.oVal}</span></div>
+      <div className="pv"><Rank r={o} tier={rankTierN(o, n)} /><span className="num">{row.oVal}</span></div>
       <div>
         <div className="lbl">{row.label}{useAdj && <span className="adj"> · adj.</span>}</div>
         <div className="bar" aria-hidden="true">
@@ -20,7 +20,7 @@ export function RankPair({ row, adj }: { row: RankRow; adj: boolean }) {
           <span className="fill" style={{ left: `${diff >= 0 ? 50 - diff : 50}%`, width: `${Math.max(Math.abs(diff), 1)}%`, background: Math.abs(diff) < 6 ? 'var(--muted)' : diff > 0 ? 'var(--good)' : 'var(--bad)' }} />
         </div>
       </div>
-      <div className="pv"><Rank r={d} tier={oppTier(d)} /><span className="num">{row.dVal}</span></div>
+      <div className="pv"><Rank r={d} tier={oppTierN(d, n)} /><span className="num">{row.dVal}</span></div>
     </div>
   )
 }
@@ -146,7 +146,7 @@ export function WeekBars({ points, throughWeek, unit, season, onPick, picked }: 
   )
 }
 
-export function LineTrend({ points, league, unit, invert, throughWeek }: { points: { week: number; v: number }[]; league: number; unit: string; invert: boolean; throughWeek: number }) {
+export function LineTrend({ points, league, unit, invert, throughWeek, xLabel = 'Wk', leagueLabel = 'League avg' }: { points: { week: number; v: number }[]; league: number; unit: string; invert: boolean; throughWeek: number; xLabel?: string; leagueLabel?: string }) {
   if (!points.length) return null
   const vals = points.map((p) => p.v).concat(league)
   const pad = (Math.max(...vals) - Math.min(...vals)) * 0.15 || 0.05
@@ -162,10 +162,10 @@ export function LineTrend({ points, league, unit, invert, throughWeek }: { point
           <line x1="0" x2={W} y1={y(league)} y2={y(league)} stroke="var(--muted)" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
           <path d={d} fill="none" stroke="var(--text)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
         </svg>
-        <span style={{ position: 'absolute', right: 0, top: Math.max(0, y(league) - 16), fontSize: 10, color: 'var(--muted)', background: 'var(--card)', padding: '0 4px' }}>League avg {fmt(unit, league)}</span>
+        <span style={{ position: 'absolute', right: 0, top: Math.max(0, y(league) - 16), fontSize: 10, color: 'var(--muted)', background: 'var(--card)', padding: '0 4px' }}>{leagueLabel} {fmt(unit, league)}</span>
       </div>
       <div className="num" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--faint)', marginTop: 4 }}>
-        <span>Wk 1</span><span>Wk {throughWeek}</span>
+        <span>{xLabel} 1</span><span>{xLabel} {throughWeek}</span>
       </div>
     </div>
   )

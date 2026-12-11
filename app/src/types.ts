@@ -1,4 +1,4 @@
-export type Tier = 'good' | 'mid' | 'bad' | 'role'
+export type Tier = 'good' | 'mid' | 'bad' | 'role' | 'style'
 export type Polarity = 'higher' | 'lower' | 'role' | 'style'
 
 export interface MetricDef { id: string; label: string; polarity: Polarity; kind: string; unit: string; definition: string; benchmark: string }

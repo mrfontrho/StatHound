@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { href, useData, useRoute } from './lib'
+import { href, useData, useLeague, useRoute } from './lib'
 import type { Meta } from './types'
 import { LearnTopic } from './learn'
 
@@ -65,24 +65,35 @@ export function InfoButton({ topic, label = 'How to read this' }: { topic: strin
 
 // ---------- layout ----------
 export function Header({ title, sub, back = true, right }: { title?: ReactNode; sub?: ReactNode; back?: boolean; right?: ReactNode }) {
-  const { data: meta } = useData<Meta>('meta.json')
+  const league = useLeague()
+  const { data: meta } = useData<Meta>(league === 'nfl' ? 'meta.json' : null)
+  const { data: nmeta } = useData<{ through: string; generatedAt: string }>(league === 'nba' ? 'nba/meta.json' : null)
   return (
     <header className="hdr">
       <div className="hdr-row">
         {back ? (
           <button className="iconbtn" aria-label="Back" onClick={() => (history.length > 1 ? history.back() : (location.hash = '#/'))}><Icon name="back" size={22} /></button>
         ) : (
-          <a className="brand" href={href()}><Logo />StatHound</a>
+          <a className="brand" href={league === 'nba' ? href('nba') : href()}><Logo />StatHound</a>
         )}
         <div className="grow" style={{ paddingLeft: back ? 0 : 4 }}>
           {back && title && <h1>{title}</h1>}
           {back && sub && <div className="sub">{sub}</div>}
         </div>
         {right}
-        <a className="iconbtn" href={href('search')} aria-label="Search"><Icon name="search" /></a>
+        {!back && (
+          <nav className="league" aria-label="League">
+            <a href={href()} aria-current={league === 'nfl' ? 'page' : undefined} onClick={() => localStorage.setItem('sh-league', 'nfl')}>NFL</a>
+            <a href={href('nba')} aria-current={league === 'nba' ? 'page' : undefined} onClick={() => localStorage.setItem('sh-league', 'nba')}>NBA</a>
+          </nav>
+        )}
+        <a className="iconbtn" href={league === 'nba' ? href('nba', 'search') : href('search')} aria-label="Search"><Icon name="search" /></a>
       </div>
-      {!back && meta && (
-        <div className="fresh">Data through Week {meta.throughWeek} · updated {new Date(meta.generatedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</div>
+      {!back && league === 'nfl' && meta && (
+        <div className="fresh">NFL {meta.season} · data through Week {meta.throughWeek} · updated {new Date(meta.generatedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</div>
+      )}
+      {!back && league === 'nba' && nmeta && (
+        <div className="fresh">NBA · games through {new Date(nmeta.through + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · updated {new Date(nmeta.generatedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</div>
       )}
     </header>
   )
@@ -90,8 +101,14 @@ export function Header({ title, sub, back = true, right }: { title?: ReactNode; 
 
 export function TabBar() {
   const route = useRoute()
-  const cur = route[0] || ''
-  const tabs = [
+  const nba = route[0] === 'nba'
+  const cur = nba ? route[1] || '' : route[0] || ''
+  const tabs = nba ? [
+    { to: 'nba', match: ['', 'day', 'game'], label: 'Games', icon: 'week' },
+    { to: 'nba/teams', match: ['teams', 'team'], label: 'Teams', icon: 'team' },
+    { to: 'nba/players', match: ['players', 'player'], label: 'Players', icon: 'player' },
+    { to: 'nba/learn', match: ['learn'], label: 'Learn', icon: 'learn' },
+  ] : [
     { to: '', match: ['', 'week', 'matchup'], label: 'This week', icon: 'week' },
     { to: 'teams', match: ['teams', 'team'], label: 'Teams', icon: 'team' },
     { to: 'players', match: ['players', 'player'], label: 'Players', icon: 'player' },
@@ -101,7 +118,7 @@ export function TabBar() {
     <div className="tabbar">
       <nav aria-label="Main">
         {tabs.map((t) => (
-          <a key={t.label} href={t.to ? href(t.to) : href()} aria-current={t.match.includes(cur) ? 'page' : undefined}>
+          <a key={t.label} href={t.to ? '#/' + t.to : href()} aria-current={t.match.includes(cur) ? 'page' : undefined}>
             <Icon name={t.icon} size={22} />{t.label}
           </a>
         ))}
