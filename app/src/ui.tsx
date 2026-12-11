@@ -24,8 +24,14 @@ export function Icon({ name, size = 20, fill = false }: { name: string; size?: n
   )
 }
 export function Logo() {
+  // Area Hound: a trend line whose shaded area rises into a dog's head; the nose is the last data point
   return (
-    <svg width="22" height="22" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="14" width="4" height="10" rx="1" fill="#5AA9FF" /><rect x="9" y="8" width="4" height="16" rx="1" fill="currentColor" /><rect x="16" y="3" width="4" height="21" rx="1" fill="#F59E4B" /></svg>
+    <svg width="26" height="26" viewBox="4 20 108 90" aria-hidden="true">
+      <defs><linearGradient id="sh-logo-g" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="78" y2="0"><stop offset="0" stopColor="#5AA9FF" stopOpacity="0.2" /><stop offset="0.6" stopColor="#5AA9FF" stopOpacity="0.55" /><stop offset="1" stopColor="#5AA9FF" /></linearGradient></defs>
+      <path d="M10 104 L10 88 L28 74 L40 82 L56 60 L58 42 C60 30 66 26 76 28 L86 34 L101 39 C108 41 108 49 101 51 L86 54 L82 64 L82 104 Z" fill="url(#sh-logo-g)" />
+      <path d="M10 88 L28 74 L40 82 L56 60 L58 42 C60 30 66 26 76 28 L86 34 L101 39" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="104" cy="45" r="9" fill="#F59E4B" />
+    </svg>
   )
 }
 

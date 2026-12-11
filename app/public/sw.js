@@ -1,5 +1,5 @@
 // StatHound service worker: cache-first for built assets, network-first for data.
-const VERSION = 'sh-v1';
+const VERSION = 'sh-v2';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then((c) => c.addAll(['./', './index.html']))); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
