@@ -68,7 +68,7 @@ def quarter_lines(plays: pd.DataFrame, player_games: pd.DataFrame) -> dict[tuple
 
 
 def play_map(plays: pd.DataFrame) -> dict[tuple[str, str], list[list[int]]]:
-    """(pid, game_id) -> [[kind, lane, yards, good, td, qtr, int], ...]
+    """(pid, game_id) -> [[kind, lane, yards, good, td, qtr, int, scramble], ...]
     kind 0 = pass/target: lane 0-2 (left, middle, right), yards = air yards, good = completed.
     kind 1 = carry: lane 0-6 (left end ... right end), yards = rushing yards, good = successful play."""
     p, tg, car, db, att = _frames(plays)
@@ -80,10 +80,14 @@ def play_map(plays: pd.DataFrame) -> dict[tuple[str, str], list[list[int]]]:
     for frame, who in ((tg, "receiver_player_id"), (att, "qb_id")):
         f = frame[frame["pass_location"].notna() & frame["air_yards"].notna()]
         for r in f[[who, "game_id", "pass_location", "air_yards", "complete_pass", "pass_touchdown", "qtr", "interception"]].itertuples(index=False):
-            put(r[0], r[1], [0, PASS_LANE[r[2]], cl(r[3]), int(r[4] == 1), int(r[5] == 1), int(r[6]), int(r[7] == 1)])
-    for r in car[["rusher_player_id", "game_id", "run_location", "run_gap", "rushing_yards", "success", "rush_touchdown", "qtr"]].itertuples(index=False):
-        lane = LANES.get((r[2], None if r[2] == "middle" or pd.isna(r[3]) else r[3]))
+            put(r[0], r[1], [0, PASS_LANE[r[2]], cl(r[3]), int(r[4] == 1), int(r[5] == 1), int(r[6]), int(r[7] == 1), 0])
+    for r in car[["rusher_player_id", "game_id", "run_location", "run_gap", "rushing_yards", "success", "rush_touchdown", "qtr", "qb_scramble"]].itertuples(index=False):
+        scr = int(r[8] == 1)
+        gap = None if r[2] == "middle" or pd.isna(r[3]) else r[3]
+        if scr and gap is None and r[2] in ("left", "right"):
+            gap = "end"  # a scramble charted to a side with no gap went outside
+        lane = LANES.get((r[2], gap))
         if lane is None:
             continue
-        put(r[0], r[1], [1, lane, cl(r[4]), int(r[5] == 1), int(r[6] == 1), int(r[7]), 0])
+        put(r[0], r[1], [1, lane, cl(r[4]), int(r[5] == 1), int(r[6] == 1), int(r[7]), 0, scr])
     return out

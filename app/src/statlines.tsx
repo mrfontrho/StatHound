@@ -142,7 +142,7 @@ export function StatLines({ box, q, cfg }: { box: BoxRow[]; q: (number[][] | nul
       <p className="cap" style={{ marginTop: 6 }}>
         {d.label} · {split === 'G' ? 'per game' : periods[1] + (split === '2H' ? ' (incl. OT)' : '')} · {rows.length} {cfg.unit}
         {split !== 'G' && rows.length < box.length ? ` · ${box.length - rows.length} without play-by-play` : ''}
-        {nThin > 0 ? ` · ${nThin} with under ${d.minLabel} not charted` : ''}
+        {nThin > 0 ? ` · ${nThin} with under ${d.minLabel} not charted` : ''} · past games only
       </p>
 
       <div className="kpis">
@@ -163,7 +163,7 @@ export function StatLines({ box, q, cfg }: { box: BoxRow[]; q: (number[][] | nul
         <span className="grow" />
       </div>
       <p className="take" style={{ fontSize: 15, margin: '4px 0 0' }}>
-        <b className="num">{over(all.slice(-w1))}</b> of last {counted(all.slice(-w1))} · <b className="num">{over(all)}</b> of {counted(all)} this season <span className="small">· past games only</span>
+        <b className="num">{over(all.slice(-w1))}</b> of last {counted(all.slice(-w1))} · <b className="num">{over(all)}</b> of {counted(all)} this season
       </p>
 
       <div style={{ marginTop: 12 }}>
@@ -178,29 +178,31 @@ export function StatLines({ box, q, cfg }: { box: BoxRow[]; q: (number[][] | nul
           {showSeason && <line x1="0" x2="100" y1={y(season)} y2={y(season)} stroke="var(--muted)" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
           <line x1="0" x2="100" y1={y(line)} y2={y(line)} stroke="var(--text)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
         </svg>
-        <div className="cols" style={{ gap: cells.length > 30 ? 1 : 3 }}>
+        <div className={'cols' + (lo < 0 || showSeason ? ' gl' : '')} style={{ gap: cells.length > 30 ? 1 : 3 }}>
           {cells.map((b, i) => {
             if (!b) return <span key={'gap' + i} className="gap" aria-hidden="true" />
             const v = sv[i], hit = v != null && v >= line, stub = thin(b)
-            const top = v == null ? H - 3 : Math.min(y(v), y0), h = v == null ? 3 : Math.max(Math.abs(y0 - y(v)), 3)
+            // stubs (too few plays) sit on the zero line, dashed; a true zero that fell short is a flat tick
+            const zero = v === 0 && !hit
+            const top = v == null || zero ? y0 - 1.5 : Math.min(y(v), y0), h = v == null || zero ? 3 : Math.max(Math.abs(y0 - y(v)), 5)
             return (
               <button key={`${b[0]}-${i}`} aria-pressed={picked === i} onClick={() => setPicked(picked === i ? null : i)}
                 aria-label={`${cfg.when(b)} ${b[2] ? 'vs' : '@'} ${b[1]}: ${stub ? `under ${d.minLabel}` : `${fmtV(v)} ${stat}${v == null ? '' : `, ${hit ? 'reached' : 'below'} ${lineTxt}`}`}`}>
-                <span className={'bar' + (hit ? ' hit' : '') + (v == null ? ' stub' : '')} style={{ top, height: h }} />
+                <span className={'bar' + (hit ? ' hit' : '') + (v == null ? ' stub' : zero ? ' tick' : '')} style={{ top, height: h }} />
                 {cells.length <= 10 && v != null && <span className="v num" style={{ top: Math.max(0, (v >= 0 ? y(v) : y0) - 14) }}>{fmtV(v)}</span>}
               </button>
             )
           })}
         </div>
       </div>
-      <div className="combo-x">
+      <div className={'combo-x' + (lo < 0 || showSeason ? ' gl' : '')}>
         {cells.length <= 10 ? cells.map((b, i) => <span key={i} className={picked === i ? 'on' : ''}>{b ? `${b[2] ? '' : '@'}${b[1]}` : '–'}</span>)
           : shown.length > 0 && <><span>{cfg.when(shown[0])}</span><span style={{ textAlign: 'right' }}>{cfg.when(shown[shown.length - 1])}</span></>}
       </div>
       <div className="small" style={{ marginTop: 8, minHeight: 18 }}>
         {pb ? <>{cfg.when(pb)} {pb[2] ? 'vs' : '@'} {pb[1]}{split !== 'G' ? `, ${periods[1]}` : ''}: <b className="num">{thin(pb) ? `under ${d.minLabel}` : fmtV(per(pb))}</b> {thin(pb) ? '' : stat}<br />
           <span className="num">{cfg.detail(pb).map((t) => t.replace(/ /g, ' ')).join(' · ')}</span></>
-          : <>Filled = at or above {lineTxt} · solid line = your number{showSeason ? ' · dashed = season avg' : ''}{cfg.slot ? ' · gaps = byes or missed games' : ''} · tap a bar</>}
+          : <>Filled = at or above {lineTxt} · solid line = your number{showSeason ? ' · dashed = season avg' : ''}{cfg.slot ? (split === 'G' ? ' · gaps = byes or missed games' : ' · gaps = no game or no play-by-play') : ''} · tap a bar</>}
       </div>
       <p className="meta" style={{ marginTop: 6 }}>
         Home {show(d, value(d, home), digits)} ({home.length} g) · Away {show(d, value(d, away), digits)} ({away.length} g){cfg.footer(rows, split === 'G', inPart)}

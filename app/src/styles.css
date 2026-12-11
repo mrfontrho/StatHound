@@ -261,18 +261,25 @@ details.form[open] summary::before { content: '▾'; }
 .combo-bars button { flex: 1; position: relative; border: 0; padding: 0; background: transparent; border-radius: 4px 4px 0 0; min-width: 0; }
 .combo-bars button[aria-pressed='true'] .bar { outline: 2px solid var(--text); outline-offset: 1px; }
 .combo-bars .gap { flex: 1; min-width: 0; }
-.combo-bars .bar.stub { box-shadow: none; background: var(--line2); }
+.combo-bars .bar.stub { box-shadow: none; background: transparent; border: 1px dashed var(--muted); }
+.combo-bars .bar.tick { box-shadow: none; background: var(--role); border-radius: 1px; }
+.combo-bars .cols.gl { left: 26px; }
+.combo-bars .cols { right: 36px; }
+.combo-x { padding-right: 36px; }
+.combo-x.gl { padding-left: 26px; }
 .combo-bars .lab.avg { right: auto; left: 0; color: var(--muted); }
 .combo-bars .lab.zero { right: auto; left: 0; color: var(--muted); }
 .combo-x span.on { font-weight: 700; color: var(--text); }
-.combo-bars .bar { position: absolute; left: 12%; right: 12%; border-radius: 3px 3px 0 0; background: transparent; box-shadow: inset 0 0 0 1.5px var(--role); }
+.combo-bars .bar { position: absolute; left: 12%; right: 12%; border-radius: 3px 3px 0 0; background: transparent; box-shadow: inset 0 0 0 1px var(--role); }
 .combo-bars .bar.hit { background: color-mix(in srgb, var(--text2) 62%, var(--card)); box-shadow: none; }
 .combo-bars .v { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--text2); }
 .combo-x { display: flex; justify-content: space-between; gap: 3px; margin-top: 4px; font-size: 11px; color: var(--faint); }
 .combo-x span { flex: 1; text-align: center; }
 .combo-x span:first-child:nth-last-child(2) { text-align: left; }
 .statpick { display: flex; flex-direction: column; gap: 6px; }
-.statpick .chips:first-child button[aria-pressed='true'] { background: var(--mid-bg); color: var(--text); border-color: var(--text2); }
+.statpick .chips:first-child { gap: 2px; border-bottom: 1px solid var(--line); }
+.statpick .chips:first-child button { border: 0; background: transparent; color: var(--muted); border-radius: 0; border-bottom: 2px solid transparent; padding: 0 10px; }
+.statpick .chips:first-child button[aria-pressed='true'] { color: var(--text); font-weight: 700; border-bottom-color: var(--text); background: transparent; }
 .partseg .seg button { min-height: 34px; font-size: 13px; padding: 0 2px; }
 .statpick .chips { margin: 0; padding: 0; flex-wrap: wrap; overflow: visible; }
 .statpick .chips button { min-height: 36px; padding: 0 10px; }
@@ -289,10 +296,12 @@ details.form[open] summary::before { content: '▾'; }
 .lanes .share { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--role); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .deepband { opacity: 0.06; }
-@media (prefers-color-scheme: light) { .deepband { opacity: 0.04; } }
+.laneband { opacity: 0.035; }
+@media (prefers-color-scheme: light) { .deepband { opacity: 0.04; } .laneband { opacity: 0.015; } }
 .fieldkey { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text2); margin: 2px 0 6px; }
-.fieldkey i { display: inline-block; width: 9px; height: 9px; vertical-align: -1px; margin-right: 3px; }
-.fieldkey .dot { border-radius: 50%; background: var(--good); }
+.fieldkey i { display: inline-block; width: 9px; height: 9px; vertical-align: -1px; margin: 0 3px 0 0; }
+.fieldkey .k-dot { border-radius: 50%; background: var(--good); }
+.fieldkey .band { background: var(--text); opacity: 0.25; border-radius: 2px; }
 .fieldkey .x { background: linear-gradient(45deg, transparent 42%, var(--bad) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--bad) 42% 58%, transparent 58%); }
 .fieldkey .sq { background: var(--bad); }
 .fieldkey .ring { border-radius: 50%; border: 1.5px solid var(--good); box-sizing: border-box; }

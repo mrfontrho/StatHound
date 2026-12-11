@@ -605,10 +605,10 @@ class Builder:
                     "id": pid, "name": r["name"], "team": r["team"],
                     "v": {m: r[m] for m in self.TABLE_COLS[posn]},
                     "p": {m: (None if pd.isna(r.get(f"pct_{m}")) else r.get(f"pct_{m}")) for m in self.TABLE_COLS[posn]},
-                    "vol": float(r["targets"] + r["carries"] + r["dropbacks"]),
+                    "vol": float(r["targets"] + r["carries"] + r["dropbacks"] - r["scrambles"]),
                     "notable": [c["label"] for c in change if c["notable"]]})
             index.append({"id": pid, "name": r["name"], "pos": posn, "team": r["team"],
-                          "vol": float(r["targets"] + r["carries"] + r["dropbacks"])})
+                          "vol": float(r["targets"] + r["carries"] + r["dropbacks"] - r["scrambles"])})
         index.sort(key=lambda x: -x["vol"])
         for posn, rows in table.items():
             cols = [{"id": m, "label": BY_ID[m].label if m in BY_ID else "Success rate",

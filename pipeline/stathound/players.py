@@ -57,7 +57,8 @@ def player_frames(plays: pd.DataFrame, roster: pd.DataFrame, snaps: pd.DataFrame
         rz_t=("rz", "sum"), rec_td=("pass_touchdown", "sum")).reset_index().rename(columns={"receiver_player_id": "pid"})
     rush = car.groupby(["game_id", "posteam", "week", "defteam", "rusher_player_id"]).agg(
         carries=("play_id", "size"), rush_yds=("rushing_yards", "sum"), epa_r=("epa", "sum"),
-        succ_r=("success", "sum"), rz_c=("rz", "sum"), rush_td=("rush_touchdown", "sum")).reset_index().rename(columns={"rusher_player_id": "pid"})
+        succ_r=("success", "sum"), rz_c=("rz", "sum"), rush_td=("rush_touchdown", "sum"),
+        scr=("qb_scramble", "sum")).reset_index().rename(columns={"rusher_player_id": "pid"})
     att = db[(db["pass_attempt"] == 1) & (db["sack"].fillna(0) == 0)]
     qb = db.groupby(["game_id", "posteam", "week", "defteam", "qb_id"]).agg(
         dropbacks=("play_id", "size"), epa_db=("epa", "sum"), sacks=("sack", "sum"), succ_db=("success", "sum")).reset_index().rename(columns={"qb_id": "pid"})
@@ -105,6 +106,7 @@ def ratios(d: pd.DataFrame) -> dict[str, float]:
         return float(a) / float(b) if b else float("nan")
     return {
         "targets": s.get("targets", 0), "carries": s.get("carries", 0), "dropbacks": s.get("dropbacks", 0),
+        "scrambles": s.get("scr", 0),  # both a dropback and a carry: subtract once when adding up volume
         "target_share": div(s["targets"], s["team_targets"]),
         "air_share": div(s["air"], s["team_air"]),
         "rz_share": div(s["rz_t"], s["team_rz_targets"]) if s["targets"] >= s["carries"] else div(s["rz_c"], s["team_rz_carries"]),
