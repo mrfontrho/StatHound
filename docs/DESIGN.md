@@ -1,4 +1,4 @@
-# StatHound — Design Doc (v0.3: mobile-first, Claude-built)
+# StatHound — Design Doc (v0.4: built, GitHub Pages)
 
 > A data-first NFL stats app (NBA later) built on free nflverse data. It is designed for a phone. It focuses on **player trends, team tendencies and upcoming matchups**, and every stat comes with the context needed to read it.
 >
@@ -11,7 +11,7 @@
 | Your direction | What I changed | Where I'm pushing back or adding |
 |---|---|---|
 | Must work on my phone | Mobile-first information architecture with a bottom tab bar, single-column cards, tap instead of hover. Installable as a home-screen app (PWA) that works offline. | I'm **dropping in-browser DuckDB as the main engine** I recommended in v0.2. Real file check: the 2026 play-by-play file is 15 MB and 2025 is 22 MB, and the DuckDB-WASM engine itself is several MB. That's too heavy for a phone on cellular. Instead, the nightly job pre-computes **small per-screen JSON files** (tens of KB each). |
-| Architecture where Claude does the work | The pipeline, the app, the tests and the deploys all live in this repo and run on GitHub Actions. I write the code and open PRs with phone-sized screenshots. You review and merge from your phone. | You still have **one ~15-minute setup**: a Cloudflare account, an API token, and two GitHub secrets (§6.4). I can't create accounts or merge to `main` without your OK. |
+| Architecture where Claude does the work | The pipeline, the app, the tests and the deploys all live in this repo and run on GitHub Actions. I write the code and open PRs with phone-sized screenshots. You review and merge from your phone. | Hosting is **GitHub Pages** (decision 8). The only manual step is turning Pages on once (§6.4). |
 | Intuitive on mobile; help users interpret stats | A three-layer orientation system (§3.3), one color meaning across the whole app, plain-language captions on every chart. | My v1 mockups broke their own rules: blue and orange meant both "team" and "good/bad". Fixed (§3.1). |
 | Data is stale, so focus on trends and tendencies | The Game view's box score scrubber and live-style win-probability chart drop to Phase 3. Player pages lead with **"What's changing"**, and team pages lead with **"Identity"** (tendencies). | Trends invite overreaction. A change is flagged only when it beats a noise threshold (§4.2). |
 | Upcoming matchups in the context of opponent strengths and weaknesses | New **This Week** home screen and **Matchup** screen (§5). Offense ranks are paired against the defense ranks they face, zone and gap maps overlay usage on vulnerability, and opponent-aware player cards. | It must stay *descriptive*: no "will", "should exploit" or win picks. It shows schedule strength and injuries alongside the ranks so they aren't over-read. |
@@ -31,6 +31,9 @@
 | 5 | **Mobile-first**. Desktop gets the same app at a wider layout. | 2026-12-11 |
 | 6 | **Claude builds and maintains**. The user reviews PRs and does a one-time account setup. | 2026-12-11 |
 | 7 | Focus: player trends, team tendencies, upcoming matchups | 2026-12-11 |
+| 8 | Host on **GitHub Pages** (public, unlisted URL; no extra accounts) | 2026-12-11 |
+| 9 | No fixed favorite team: This Week **auto-pins the biggest mismatch** (largest gap between an offense's rank and the defense it faces) and lists players facing a weak spot. Users can follow teams/players (stored on the device). | 2026-12-11 |
+| 10 | Keep betting lines (spread, total) as context when available | 2026-12-11 |
 
 ---
 
@@ -135,20 +138,16 @@ Blue/orange instead of green/red is easier for color-blind users to tell apart, 
 
 ## 6. Architecture (built and run by Claude)
 
-### 6.1 Overview
+### 6.1 Overview (as built)
 ```
 GitHub repo (this one)
-├─ pipeline/        Python 3.12 + uv
-│    ingest → DuckDB SQL transforms → metric registry → view builders
-│    output: site/data/v1/{meta, week/14, team/KES, player/<gsis_id>, matchup/<game_id>}.json
-├─ app/             Vite + React + TypeScript PWA (mobile-first)
-│    TanStack Router (deep links) · Observable Plot + small custom SVG charts
-│    types generated from pipeline JSON Schemas (pydantic → JSON Schema → TS)
-├─ .github/workflows/
-│    ci.yml        lint, typecheck, unit tests, pipeline tests, Playwright at iPhone size
-│    nightly.yml   07:30 ET daily in season: rebuild data → validate → deploy
-│    deploy.yml    on merge to main: build app + latest data → Cloudflare Pages
-└─ CLAUDE.md       conventions, metric rules, UX rules (§3.4), how to run everything
+├─ pipeline/        Python + DuckDB/pandas
+│    ingest (nflverse release files) → team metrics, players, schedule adjustment → view builders
+│    output: app/public/data/{meta, search, week/<n>, team/<T>, player/<gsis_id>, matchup/<game_id>}.json
+├─ app/             Vite + React + TypeScript PWA, hash router, hand-built SVG charts, service worker
+├─ .github/workflows/pages.yml   on push + daily 11:17 UTC: build data → pytest → build app → deploy to Pages;
+│                                 a failed scheduled run opens an issue and the old site stays live
+└─ CLAUDE.md        conventions
 ```
 
 **Why per-screen JSON instead of in-browser SQL:** phones get small, cacheable files. There's no multi-MB engine download and no memory pressure. And every number the app shows was computed and tested in Python before it shipped. If a future desktop Explorer needs ad-hoc queries, it can load DuckDB-WASM lazily on that screen only.
@@ -168,16 +167,13 @@ GitHub repo (this one)
 3. You review from the GitHub mobile app and merge. The deploy runs automatically.
 4. Optional, if you want it: a weekly scheduled check in which I review the nightly runs and data freshness and report problems. (Not set up yet; your call.)
 
-### 6.4 One-time setup only you can do (~15 min)
-1. Create a free Cloudflare account. Create a Pages project named `stathound`.
-2. Create a Cloudflare API token with "Pages: Edit". Add GitHub repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-3. When you want to share: enable Cloudflare Access on the site with an allow-list of friends' emails (free tier covers up to 50 users).
-4. On your phone, open the site and choose "Add to Home Screen".
-
-**Alternative:** GitHub Pages needs no extra account, but the site is public, and on a private repo it needs a paid GitHub plan. Fine if you don't mind an unlisted public URL.
+### 6.4 One-time setup only you can do (~1 min)
+1. GitHub repo → Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+2. Re-run the "Build data and deploy" workflow (Actions tab), or push any commit.
+3. Open https://mrfontrho.github.io/StatHound/ on your phone and choose "Add to Home Screen".
 
 ### 6.5 Cost
-$0/month (Cloudflare Pages + Access free tiers, GitHub Actions within free minutes). An optional domain is ≈ $10–15/yr. Free-tier limits are as I last knew them, so check them at setup.
+$0/month (GitHub Pages; Actions minutes are free for public repos). An optional domain is ≈ $10–15/yr. Free-tier limits are as I last knew them, so check them at setup.
 
 ---
 
@@ -207,7 +203,7 @@ These are unchanged from v0.2 in principle:
 | Phase | Scope | Exit criteria |
 |---|---|---|
 | **0. Foundation (~1 wk)** | Repo scaffold, CLAUDE.md, pipeline ingest for 2022–2026, metric registry (~15 metrics), data tests, CI | Data tests green. Counted stats match nflverse. |
-| **1. Phone MVP (~3–4 wks)** | PWA shell + tabs, This Week, Matchup, Team, Player, Learn sheets, nightly build + Cloudflare deploy | You use it on your phone for Week 15–17 decisions without asking "what does this mean?" |
+| **1. Phone MVP (~3–4 wks)** | PWA shell + tabs, This Week, Matchup, Team, Player, Learn sheets, nightly build + GitHub Pages deploy | You use it on your phone for Week 15–17 decisions without asking "what does this mean?" |
 | **1.5 Polish** | Light mode, search, Leaders, share links, offline caching, schedule-adjusted ranks | Lighthouse mobile performance ≥ 90 |
 | **2. Off-season** | Season-in-review views, prior-season comparisons, desktop Explorer (lazy DuckDB-WASM) | |
 | **3. NBA** | Data spike first (lineup reconstruction ≥ 98%), then the same IA adapted to NBA | |
@@ -228,7 +224,4 @@ Timing assumes I'm doing the build in sessions you kick off. Calendar time depen
 ---
 
 ## 11. Open questions
-1. **Your team:** which team should be pinned on This Week? Any players to follow by default?
-2. **Market lines:** keep the spread/total as context on matchup cards, or hide them? (They're factual, but some people find them distracting.)
-3. **Hosting:** Cloudflare (private, needs the 15-min setup) or GitHub Pages (public URL, no setup)?
-4. **Go-ahead for Phase 0:** OK for me to scaffold the repo, pipeline and CI on this branch?
+Answered: pinned team (auto: biggest mismatch), lines (keep), hosting (GitHub Pages), go-ahead (built).

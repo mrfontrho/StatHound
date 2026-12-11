@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.cache/
+__pycache__/
+*.pyc
+app/public/data/
+pipeline/.raw/
+screenshots/
+.pytest_cache/

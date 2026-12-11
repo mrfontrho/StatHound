@@ -1,0 +1,505 @@
+"""Build per-screen JSON views for the app.
+
+Usage: python -m stathound.build --season 2026 --out ../app/public/data
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+
+from . import players as P
+from . import team_metrics as T
+from .ingest import fetch
+from .registry import BY_ID, as_json
+from .teams import TEAM_NAMES
+from .util import clean, fmt, ordinal
+
+CAT_LABEL = {
+    "epa_play": "EPA / play", "pass_epa": "Pass EPA / dropback", "rush_epa": "Rush EPA / carry",
+    "success": "Success rate", "explosive": "Explosive play rate", "sack_rate": "Sack rate",
+    "qb_hit_rate": "QB-hit rate", "third_down": "3rd-down conversion", "rz_td": "Red-zone TD rate",
+    "turnover_rate": "Turnover rate",
+}
+GAP_PHRASE = {
+    "epa_play": ("{o} offense", "{d} defense"), "pass_epa": ("{o} passing", "{d} pass D"),
+    "rush_epa": ("{o} rushing", "{d} run D"), "success": ("{o} success rate", "{d} success allowed"),
+    "explosive": ("{o} explosives", "{d} explosives allowed"), "sack_rate": ("{o} protection", "{d} pass rush"),
+    "third_down": ("{o} 3rd downs", "{d} 3rd-down D"), "rz_td": ("{o} red zone", "{d} red-zone D"),
+    "qb_hit_rate": ("{o} protection", "{d} QB hits"), "turnover_rate": ("{o} ball security", "{d} takeaways"),
+}
+DEPTH_TXT = {"behind": "behind the line", "short": "short (0–9 yds)", "mid": "intermediate (10–19 yds)", "deep": "deep (20+ yds)"}
+DIR_TXT = {"left": "to the left", "middle": "over the middle", "right": "to the right"}
+GAP_TXT = {"left_end": "outside left", "left_in": "inside left", "middle": "up the middle", "right_in": "inside right", "right_end": "outside right"}
+BANNED = ["will ", "should", "exploit", "advantage", "lock", "smash", "expect"]
+
+
+def write(out: Path, rel: str, obj) -> None:
+    p = out / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(clean(obj), separators=(",", ":"), ensure_ascii=False))
+
+
+def tier(rank_v) -> str:
+    if rank_v is None or (isinstance(rank_v, float) and math.isnan(rank_v)):
+        return "mid"
+    return "good" if rank_v <= 10 else "bad" if rank_v >= 23 else "mid"
+
+
+def pct_tier(p, polarity) -> str:
+    if polarity == "style" and not (p is None or (isinstance(p, float) and math.isnan(p))):
+        return "style"
+    if polarity == "role" or p is None or (isinstance(p, float) and math.isnan(p)):
+        return "role"
+    return "good" if p >= 60 else "bad" if p <= 40 else "mid"
+
+
+class Builder:
+    def __init__(self, season: int, out: Path, cache: Path):
+        self.season, self.out = season, out
+        paths = fetch(season, cache)
+        pbp = pd.read_parquet(paths["pbp"])
+        self.sched = pd.read_csv(paths["schedules"], low_memory=False)
+        self.sched = self.sched[(self.sched["season"] == season) & (self.sched["game_type"] == "REG")]
+        self.snaps = pd.read_parquet(paths["snaps"]) if "snaps" in paths else None
+        self.inj = pd.read_parquet(paths["injuries"]) if "injuries" in paths else None
+        self.roster = pd.read_parquet(paths["roster"])
+        d = T.prepare(pbp)
+        self.pbp, self.plays, self.eff, self.drives = d["pbp"], d["plays"], d["eff"], d["drives"]
+        self.through_week = int(self.plays["week"].max())
+        upcoming = self.sched[self.sched["result"].isna() & (self.sched["week"] > self.through_week)]
+        self.upcoming_week = int(upcoming["week"].min()) if len(upcoming) else None
+
+    # ---------- team layer ----------
+    def team_layer(self):
+        self.off = T.unit_table(self.eff, self.drives, "off")
+        self.de = T.unit_table(self.eff, self.drives, "def")
+        self.ro, self.rd = T.rank_units(self.off, self.de)
+        lastg = T.last_n_games(self.plays, 4)
+        e_o, d_o = T.filter_last(self.eff, self.drives, lastg, "off")
+        e_d, d_d = T.filter_last(self.eff, self.drives, lastg, "def")
+        self.off4, self.de4 = T.unit_table(e_o, d_o, "off"), T.unit_table(e_d, d_d, "def")
+        self.ro4, self.rd4 = T.rank_units(self.off4, self.de4)
+        self.adj = T.schedule_adjust(self.eff)
+        self.style = T.style_table(self.plays, self.pbp)
+        self.grid = T.proe_grid(self.plays)
+        self.zones = T.pass_zones(self.eff)
+        self.gaps = T.run_gaps(self.eff)
+        self.deep = T.deep_defense(self.eff)
+        pos = self.roster.drop_duplicates("gsis_id", keep="last").set_index("gsis_id")["position"]
+        self.vspos = T.vs_position(self.eff, pos)
+        self.trend_off, self.trend_def = T.weekly_trend(self.eff, self.plays)
+        self.records = self._records()
+
+    def _records(self) -> dict[str, str]:
+        played = self.sched[self.sched["result"].notna()]
+        rec = {}
+        for t in TEAM_NAMES:
+            w = l = ti = 0
+            for _, g in played[(played["home_team"] == t) | (played["away_team"] == t)].iterrows():
+                margin = g["result"] if g["home_team"] == t else -g["result"]
+                w, l, ti = w + (margin > 0), l + (margin < 0), ti + (margin == 0)
+            rec[t] = f"{w}–{l}" + (f"–{ti}" if ti else "")
+        return rec
+
+    def rank_rows(self, o: str, d: str) -> list[dict]:
+        rows = []
+        for m in T.EFF_METRICS:
+            r = {"id": m, "label": CAT_LABEL[m],
+                 "o": self.ro.at[o, m], "d": self.rd.at[d, m],
+                 "oVal": fmt(m, self.off.at[o, m]), "dVal": fmt(m, self.de.at[d, m]),
+                 "o4": self.ro4[m].get(o), "d4": self.rd4[m].get(d)}
+            if m in T.ADJ_METRICS:
+                r["oAdj"], r["dAdj"] = self.adj[m]["off_rank"].get(o), self.adj[m]["def_rank"].get(d)
+            rows.append(r)
+        return rows
+
+    def facts(self, o: str, d: str) -> list[dict]:
+        cands = []
+        z = self.zones
+        oz = z[(z["team"] == o) & z["share"].notna()]
+        dz = z[z["team"] == d].set_index(["depth", "dir"])
+        for _, r in oz.iterrows():
+            key = (r["depth"], r["dir"])
+            if key not in dz.index or r["share"] < 0.07:
+                continue
+            dr = dz.loc[key, "def_rank"]
+            if dr >= 24:
+                cands.append((r["share"] * dr / 32,
+                              f"{o} throws {DEPTH_TXT[r['depth']]} {DIR_TXT[r['dir']]} on {r['share']*100:.0f}% of attempts. "
+                              f"{d} allows {fmt('epa', dz.loc[key, 'epa_allowed'])} EPA per attempt there ({ordinal(dr)} of 32).", "pass_zone"))
+        g = self.gaps
+        og = g[(g["team"] == o) & g["share"].notna()]
+        dg = g[g["team"] == d].set_index("gap")
+        for _, r in og.iterrows():
+            if r["gap"] not in dg.index or r["share"] < 0.12:
+                continue
+            dr = dg.loc[r["gap"], "def_rank"]
+            if dr >= 24:
+                cands.append((r["share"] * dr / 32 * 0.9,
+                              f"{o} runs {GAP_TXT[r['gap']]} on {r['share']*100:.0f}% of carries. "
+                              f"{d} allows {fmt('epa', dg.loc[r['gap'], 'epa_allowed'])} EPA per carry there ({ordinal(dr)} of 32).", "run_gap"))
+        deep_r = self.style["deep_rate"].rank(ascending=False, method="min")
+        if o in deep_r and d in self.deep.index and deep_r[o] <= 10 and self.deep.at[d, "rank"] >= 22:
+            cands.append((0.5, f"{o} throws deep (20+ air yards) on {self.style.at[o, 'deep_rate']*100:.1f}% of attempts "
+                               f"({ordinal(deep_r[o])} most). {d} allows {fmt('epa', self.deep.at[d, 'epa_allowed'])} EPA per deep attempt "
+                               f"({ordinal(self.deep.at[d, 'rank'])} of 32).", "deep"))
+        for m in T.EFF_METRICS:
+            orank, drank = self.ro.at[o, m], self.rd.at[d, m]
+            gap = drank - orank
+            if gap >= 12:
+                cands.append((gap / 31 * 0.8, f"{o} ranks {ordinal(orank)} in {CAT_LABEL[m]}. "
+                                              f"{d} ranks {ordinal(drank)} defending it.", "rank_gap"))
+        cands.sort(key=lambda c: -c[0])
+        seen, out = set(), []
+        for score, text, kind in cands:
+            if kind in seen and kind == "rank_gap":
+                continue
+            seen.add(kind)
+            out.append({"text": text, "kind": kind})
+            if len(out) == 2:
+                break
+        if not out:
+            rows = [(self.rd.at[d, m] - self.ro.at[o, m], m) for m in T.EFF_METRICS]
+            gap, m = max(rows)
+            out.append({"text": f"No large mismatches. The biggest gap is {CAT_LABEL[m]}: {o} ranks "
+                                f"{ordinal(self.ro.at[o, m])}, {d} ranks {ordinal(self.rd.at[d, m])} defending it.", "kind": "none"})
+        for f in out:
+            low = f["text"].lower()
+            assert not any(b in low for b in BANNED), f["text"]
+        return out
+
+    def zone_grid(self, o: str, d: str, mode: str = "matchup") -> list[dict]:
+        """mode: matchup (defense d's EPA allowed, offense o's share), offense (o's own EPA + share),
+        defense (d's EPA allowed + share of opponents' attempts)."""
+        z = self.zones
+        out = []
+        for dep, lab in T.DEPTHS[::-1]:
+            for dr in T.DIRS:
+                dd = z[(z["team"] == d) & (z["depth"] == dep) & (z["dir"] == dr)]
+                oo = z[(z["team"] == o) & (z["depth"] == dep) & (z["dir"] == dr)]
+                if mode == "offense":
+                    src, e, rk, n = oo, "off_epa", "off_rank", "n_off"
+                else:
+                    src, e, rk, n = dd, "epa_allowed", "def_rank", "n_def"
+                share = (dd["def_share"] if mode == "defense" else oo["share"])
+                out.append({"depth": dep, "depthLabel": lab, "dir": dr,
+                            "epa": src[e].iloc[0] if len(src) else None,
+                            "rank": src[rk].iloc[0] if len(src) else None,
+                            "n": src[n].iloc[0] if len(src) else 0,
+                            "share": share.iloc[0] if len(share) else 0})
+        return out
+
+    def gap_strip(self, o: str, d: str, mode: str = "matchup") -> list[dict]:
+        g = self.gaps
+        out = []
+        for gid, lab in T.GAPS:
+            dd = g[(g["team"] == d) & (g["gap"] == gid)]
+            oo = g[(g["team"] == o) & (g["gap"] == gid)]
+            src, e, rk = (oo, "off_epa", "off_rank") if mode == "offense" else (dd, "epa_allowed", "def_rank")
+            share = dd["def_share"] if mode == "defense" else oo["share"]
+            out.append({"gap": gid, "label": lab, "epa": src[e].iloc[0] if len(src) else None,
+                        "rank": src[rk].iloc[0] if len(src) else None,
+                        "share": share.iloc[0] if len(share) else 0})
+        return out
+
+    # ---------- player layer ----------
+    def player_layer(self):
+        self.pg, self.playlevel = P.player_frames(self.plays, self.roster, self.snaps)
+        self.ps = P.season_table(self.pg)
+
+    def opp_rank_for(self, position: str, opp: str):
+        if position in ("WR", "TE", "RB"):
+            v = self.vspos[(self.vspos["team"] == opp) & (self.vspos["rpos"] == position)]
+            if position == "RB":
+                return self.rd.at[opp, "rush_epa"], f"{opp} run D: {ordinal(self.rd.at[opp, 'rush_epa'])} in EPA allowed per carry"
+            r = v["rank"].iloc[0] if len(v) else None
+            return r, f"{opp} vs {position}s: {ordinal(r)} in EPA allowed per target"
+        return self.rd.at[opp, "pass_epa"], f"{opp} pass D: {ordinal(self.rd.at[opp, 'pass_epa'])} in EPA allowed per dropback"
+
+    KEY_METRIC = {"WR": "target_share", "TE": "target_share", "RB": "epa_carry", "QB": "epa_db"}
+
+    def watch_list(self, o: str, d: str) -> list[dict]:
+        t = self.ps[(self.ps["team"] == o) & self.ps["qualified"]]
+        cands = []
+        for posn, n in (("QB", 1), ("WR", 2), ("TE", 1), ("RB", 1)):
+            sort_col = {"QB": "dropbacks", "WR": "targets", "TE": "targets", "RB": "carries"}[posn]
+            cands += list(t[t["position"] == posn].sort_values(sort_col, ascending=False).head(n).itertuples())
+        out = []
+        for c in cands:
+            km = self.KEY_METRIC[c.position]
+            pct = getattr(c, f"pct_{km}", float("nan"))
+            orank, otext = self.opp_rank_for(c.position, d)
+            if orank is None or pct is None or (isinstance(pct, float) and math.isnan(pct)):
+                continue
+            score = pct / 100 + (orank - 1) / 31
+            out.append({"id": c.Index, "name": c.name, "pos": c.position, "team": o,
+                        "stat": f"{BY_ID[km].label} {fmt(km, getattr(c, km))} · {ordinal(pct)} percentile among {c.position}s",
+                        "pct": pct, "pctTier": pct_tier(pct, "higher" if km != "target_share" else "role"),
+                        "opp": otext, "oppRank": orank, "oppTier": tier(33 - orank),
+                        "score": score})
+        out.sort(key=lambda r: -r["score"])
+        return out[:3]
+
+    def injuries_for(self, team: str, week: int) -> list[dict]:
+        if self.inj is None:
+            return []
+        i = self.inj[(self.inj["team"] == team) & (self.inj["week"] == week) & self.inj["report_status"].notna()]
+        i = i[i["report_status"].isin(["Out", "Doubtful", "Questionable"])]
+        order = {"Out": 0, "Doubtful": 1, "Questionable": 2}
+        i = i.assign(o=i["report_status"].map(order)).sort_values("o")
+        return [{"name": r.full_name, "pos": r.position, "status": r.report_status,
+                 "injury": r.report_primary_injury if isinstance(r.report_primary_injury, str) else ""} for r in i.itertuples()]
+
+    # ---------- views ----------
+    def line_text(self, g) -> str | None:
+        if pd.isna(g["spread_line"]):
+            return None
+        s = float(g["spread_line"])
+        fav, pts = (g["home_team"], s) if s > 0 else (g["away_team"], -s)
+        txt = "Pick'em" if s == 0 else f"{fav} −{pts:g}"
+        if not pd.isna(g["total_line"]):
+            txt += f" · total {float(g['total_line']):g}"
+        return txt
+
+    def side(self, o: str, d: str, week: int) -> dict:
+        sos_o = self.adj["epa_play"]["sos_off_rank"].get(o)
+        sos_d = self.adj["epa_play"]["sos_def_rank"].get(d)
+        o_now, o_4 = self.ro.at[o, "epa_play"], self.ro4["epa_play"].get(o)
+        d_now, d_4 = self.rd.at[d, "epa_play"], self.rd4["epa_play"].get(d)
+        return {
+            "off": o, "def": d, "rows": self.rank_rows(o, d), "facts": self.facts(o, d),
+            "zones": self.zone_grid(o, d), "gaps": self.gap_strip(o, d), "players": self.watch_list(o, d),
+            "trend": f"Last 4 games: {o} offense ranks {ordinal(o_4)} in EPA/play (season: {ordinal(o_now)}). "
+                     f"{d} defense ranks {ordinal(d_4)} (season: {ordinal(d_now)}).",
+            "sos": f"{o} offense has faced the {ordinal(sos_o)}-toughest set of defenses. "
+                   f"{d} defense has faced the {ordinal(sos_d)}-toughest set of offenses."
+                   + (f" {d}'s raw ranks may flatter it." if sos_d and sos_d >= 24 else "")
+                   + (f" {d}'s raw ranks may undersell it." if sos_d and sos_d <= 8 else ""),
+            "mismatch": sum(max(0, self.rd.at[d, m] - self.ro.at[o, m]) for m in T.ADJ_METRICS) / (31 * len(T.ADJ_METRICS)),
+        }
+
+    def biggest_gap(self, a: str, h: str) -> dict:
+        best = None
+        for o, d in ((a, h), (h, a)):
+            for m in ["epa_play", "pass_epa", "rush_epa", "explosive", "third_down", "rz_td", "sack_rate"]:
+                gap = self.rd.at[d, m] - self.ro.at[o, m]
+                if best is None or gap > best["gap"]:
+                    lo, ld = GAP_PHRASE[m]
+                    best = {"gap": gap, "label": f"{lo.format(o=o)} vs {ld.format(d=d)}",
+                            "oRank": self.ro.at[o, m], "dRank": self.rd.at[d, m], "metric": m}
+        return best
+
+    def build_weeks(self) -> list[int]:
+        weeks = sorted(int(w) for w in self.sched[self.sched["week"] >= (self.upcoming_week or 99)]["week"].unique())
+        all_watch = {}
+        for wk in weeks:
+            games = []
+            for _, g in self.sched[self.sched["week"] == wk].sort_values(["gameday", "gametime"]).iterrows():
+                a, h = g["away_team"], g["home_team"]
+                if a not in self.ro.index or h not in self.ro.index:
+                    continue
+                sa, sh = self.side(a, h, wk), self.side(h, a, wk)
+                mm = {"game_id": g["game_id"], "week": wk, "away": a, "home": h,
+                      "awayName": TEAM_NAMES.get(a, a), "homeName": TEAM_NAMES.get(h, h),
+                      "awayRecord": self.records.get(a), "homeRecord": self.records.get(h),
+                      "gameday": g["gameday"], "gametime": g["gametime"], "weekday": g["weekday"],
+                      "line": self.line_text(g), "sides": [sa, sh],
+                      "injuries": {a: self.injuries_for(a, wk), h: self.injuries_for(h, wk)},
+                      "throughWeek": self.through_week}
+                write(self.out, f"matchup/{g['game_id']}.json", mm)
+                bg = self.biggest_gap(a, h)
+                games.append({"game_id": g["game_id"], "away": a, "home": h, "awayRecord": self.records.get(a),
+                              "homeRecord": self.records.get(h), "gameday": g["gameday"], "gametime": g["gametime"],
+                              "weekday": g["weekday"], "line": self.line_text(g), "gap": bg,
+                              "mismatch": max(sa["mismatch"], sh["mismatch"]),
+                              "mismatchSide": a if sa["mismatch"] >= sh["mismatch"] else h})
+                if wk == self.upcoming_week:
+                    for p in sa["players"] + sh["players"]:
+                        all_watch[p["id"]] = {**p, "game_id": g["game_id"],
+                                              "oppTeam": h if p["team"] == a else a}
+            if not games:
+                continue
+            pinned = max(games, key=lambda x: x["mismatch"])["game_id"]
+            featured = sorted(all_watch.values(), key=lambda r: -r["score"])[:5] if wk == self.upcoming_week else []
+            write(self.out, f"week/{wk}.json", {"week": wk, "throughWeek": self.through_week, "pinned": pinned,
+                                                "games": games, "featured": featured})
+        return weeks
+
+    def build_teams(self):
+        st = self.style
+        style_rank = {c: st[c].rank(ascending=False, method="min") for c in ["proe", "early_pass", "shotgun", "go_rate", "adot", "opp_adot", "opp_early_pass", "deep_rate"]}
+        style_rank["pace"] = st["pace"].rank(ascending=True, method="min")
+        for t in self.ro.index:
+            def chip(cid, label, val_txt, rnk, word):
+                return {"id": cid, "title": label, "sub": f"{val_txt} · {ordinal(rnk)} {word}"}
+            proe = st.at[t, "proe"]
+            off_chips = [
+                chip("proe", "Pass-leaning" if proe > 0.01 else "Run-leaning" if proe < -0.01 else "Balanced",
+                     f"PROE {proe*100:+.1f}%", style_rank["proe"][t], "most pass-heavy"),
+                chip("pace", "Up-tempo" if style_rank["pace"][t] <= 10 else "Deliberate" if style_rank["pace"][t] >= 23 else "Average pace",
+                     f"{st.at[t, 'pace']:.1f} s/play", style_rank["pace"][t], "fastest"),
+                chip("go_rate", "Goes for it on 4th & short" if style_rank["go_rate"][t] <= 10 else "Conservative on 4th & short" if style_rank["go_rate"][t] >= 23 else "Middle-of-pack on 4th",
+                     f"{st.at[t, 'go_rate']*100:.0f}% go rate (n={int(st.at[t, 'go_n'])})", style_rank["go_rate"][t], "most often"),
+                chip("adot", "Pushes it downfield" if style_rank["adot"][t] <= 10 else "Short passing game" if style_rank["adot"][t] >= 23 else "Mid-depth passing",
+                     f"aDOT {st.at[t, 'adot']:.1f}", style_rank["adot"][t], "deepest"),
+            ]
+            def_chips = [
+                chip("opp_adot", "Keeps passes short" if style_rank["opp_adot"][t] >= 23 else "Gives up depth" if style_rank["opp_adot"][t] <= 10 else "Average depth allowed",
+                     f"Opp. aDOT {st.at[t, 'opp_adot']:.1f}", style_rank["opp_adot"][t], "deepest allowed"),
+                chip("opp_early_pass", "Opponents pass on it" if style_rank["opp_early_pass"][t] <= 10 else "Opponents run on it" if style_rank["opp_early_pass"][t] >= 23 else "Balanced attack faced",
+                     f"Opp. early-down pass rate {st.at[t, 'opp_early_pass']*100:.0f}%", style_rank["opp_early_pass"][t], "most passes faced"),
+            ]
+
+            def eff_cards(side):
+                ids = ["epa_play", "success", "explosive", "rz_td"] if side == "off" else ["epa_play", "success", "sack_rate", "rz_td"]
+                tab, rk = (self.off, self.ro) if side == "off" else (self.de, self.rd)
+                return [{"id": m, "label": CAT_LABEL[m] + ("" if side == "off" else " allowed" if m != "sack_rate" else ""),
+                         "val": fmt(m, tab.at[t, m]), "rank": rk.at[t, m], "tier": tier(rk.at[t, m])} for m in ids]
+            grid = self.grid[self.grid["posteam"] == t]
+            proe_cells = [{"down": int(r.down), "dist": str(r.dist), "v": (r.mean / 100) if r.size else None, "n": int(r.size)}
+                          for r in grid.itertuples()]
+            tr_o = self.trend_off[self.trend_off["posteam"] == t].sort_values("week")
+            tr_d = self.trend_def[self.trend_def["defteam"] == t].sort_values("week")
+            lg_o = self.plays[self.plays["neutral"] & self.plays["down"].isin([1, 2])]["pass"].mean()
+            lg_d = self.eff["epa"].mean()
+            sched = []
+            for _, g in self.sched[(self.sched["home_team"] == t) | (self.sched["away_team"] == t)].sort_values("week").iterrows():
+                home = g["home_team"] == t
+                opp = g["away_team"] if home else g["home_team"]
+                res = None
+                if not pd.isna(g["result"]):
+                    ts, os_ = (g["home_score"], g["away_score"]) if home else (g["away_score"], g["home_score"])
+                    res = f"{'W' if ts > os_ else 'L' if ts < os_ else 'T'} {int(ts)}–{int(os_)}"
+                sched.append({"week": int(g["week"]), "opp": opp, "home": bool(home), "result": res, "game_id": g["game_id"],
+                              "oppOffRank": self.ro["epa_play"].get(opp), "oppDefRank": self.rd["epa_play"].get(opp)})
+            obj = {
+                "team": t, "name": TEAM_NAMES.get(t, t), "record": self.records.get(t), "throughWeek": self.through_week,
+                "offense": {"chips": off_chips, "eff": eff_cards("off"), "proe": proe_cells,
+                            "trend": {"title": "Early-down pass rate, week by week", "sub": "Close games only (win probability 20–80%). Up = passing more.",
+                                      "points": [{"week": int(r.week), "v": r.v} for r in tr_o.itertuples()], "league": lg_o, "unit": "pct", "invert": False},
+                            "zones": self.zone_grid(t, t, "offense"), "gaps": self.gap_strip(t, t, "offense"), "sos": self.adj["epa_play"]["sos_off_rank"].get(t),
+                            "adjRank": self.adj["epa_play"]["off_rank"].get(t), "last4Rank": self.ro4["epa_play"].get(t)},
+                "defense": {"chips": def_chips, "eff": eff_cards("def"), "zones": self.zone_grid(t, t, "defense"), "gaps": self.gap_strip(t, t, "defense"),
+                            "trend": {"title": "EPA allowed per play, week by week", "sub": "Plotted so up = better defense (allowing less).",
+                                      "points": [{"week": int(r.week), "v": r.v} for r in tr_d.itertuples()], "league": lg_d, "unit": "epa", "invert": True},
+                            "sos": self.adj["epa_play"]["sos_def_rank"].get(t), "adjRank": self.adj["epa_play"]["def_rank"].get(t),
+                            "last4Rank": self.rd4["epa_play"].get(t)},
+                "schedule": sched,
+            }
+            write(self.out, f"team/{t}.json", obj)
+
+    def build_players(self) -> list[dict]:
+        index = []
+        nxt = {}
+        if self.upcoming_week:
+            for _, g in self.sched[self.sched["week"] == self.upcoming_week].iterrows():
+                nxt[g["home_team"]] = (g["away_team"], True, g["game_id"], g["weekday"])
+                nxt[g["away_team"]] = (g["home_team"], False, g["game_id"], g["weekday"])
+        for pid, r in self.ps.iterrows():
+            posn = r["position"]
+            active = (r["targets"] >= 8) or (r["carries"] >= 15) or (r["dropbacks"] >= 40)
+            if not active:
+                continue
+            d = self.pg[self.pg["pid"] == pid].sort_values("week")
+            weeks = []
+            for _, gr in d.groupby("week"):
+                x = P.ratios(gr)
+                row = {"week": int(gr["week"].iloc[0]), "opp": gr["defteam"].iloc[0]}
+                for m in P.SERIES_METRICS[posn]:
+                    row[m] = x[m]
+                weeks.append(row)
+            pct = []
+            for m in P.POS_METRICS[posn]:
+                p = r.get(f"pct_{m}")
+                pol = BY_ID[m].polarity if m in BY_ID else "higher"
+                if m == "success":
+                    pol = "higher"
+                pct.append({"id": m, "label": BY_ID[m].label if m in BY_ID else "Success rate", "val": fmt(m if m in BY_ID else "pct", r[m]),
+                            "pct": None if pd.isna(p) else p, "polarity": pol, "tier": pct_tier(p, pol)})
+            change = P.recent_change(self.pg, pid, posn, self.playlevel)
+            for c in change:
+                c["label"] = BY_ID[c["metric"]].label
+                c["polarity"] = BY_ID[c["metric"]].polarity
+                c["now"] = fmt(c["metric"], c["last4"])
+                unit = BY_ID[c["metric"]].unit
+                c["delta"] = (f"{c['diff']*100:+.0f} pts" if unit == "pct" and c["metric"] not in ("cpoe",)
+                              else f"{c['diff']:+.2f}" if unit == "epa" else f"{c['diff']:+.1f}").replace("-", "−")
+            log = []
+            for _, gr in d.sort_values("week", ascending=False).iterrows():
+                opp = gr["defteam"]
+                if posn == "QB":
+                    line = f"{int(gr['att'])} att · {int(gr['pass_yds'])} yds · {int(gr['pass_td'])} TD · {int(gr['ints'])} INT"
+                    e = gr["epa_db"] / gr["dropbacks"] if gr["dropbacks"] else None
+                    drk = self.rd["pass_epa"].get(opp)
+                elif posn == "RB":
+                    line = f"{int(gr['carries'])} car · {int(gr['rush_yds'])} yds · {int(gr['targets'])} tgt · {int(gr['rec_yds'])} rec yds"
+                    e = gr["epa_r"] / gr["carries"] if gr["carries"] else None
+                    drk = self.rd["rush_epa"].get(opp)
+                else:
+                    td = int(gr["rec_td"])
+                    line = f"{int(gr['targets'])} tgt · {int(gr['rec'])} rec · {int(gr['rec_yds'])} yds" + (f" · {td} TD" if td else "")
+                    e = gr["epa_t"] / gr["targets"] if gr["targets"] else None
+                    drk = self.rd["pass_epa"].get(opp)
+                log.append({"week": int(gr["week"]), "opp": opp, "line": line, "epa": e, "oppDefRank": drk, "oppTier": tier(33 - drk) if drk else "mid"})
+            nx = None
+            if r["team"] in nxt:
+                opp, home, gid, wd = nxt[r["team"]]
+                rows = []
+                orank, otext = self.opp_rank_for(posn, opp)
+                rows.append({"label": otext, "rank": orank})
+                if posn in ("WR", "TE", "QB"):
+                    rows.append({"label": f"{opp} EPA allowed on deep passes", "rank": self.deep["rank"].get(opp)})
+                    rows.append({"label": f"{opp} QB-hit rate (pass rush)", "rank": self.rd.at[opp, "qb_hit_rate"]})
+                else:
+                    rows.append({"label": f"{opp} success rate allowed", "rank": self.rd.at[opp, "success"]})
+                    v = self.vspos[(self.vspos["team"] == opp) & (self.vspos["rpos"] == "RB")]["rank"]
+                    rows.append({"label": f"{opp} vs RBs as receivers", "rank": v.iloc[0] if len(v) else None})
+                for x in rows:
+                    x["tier"] = tier(33 - x["rank"]) if x["rank"] is not None and not pd.isna(x["rank"]) else "mid"
+                    x["rankTxt"] = ordinal(x["rank"])
+                nx = {"opp": opp, "home": home, "game_id": gid, "weekday": wd, "rows": rows}
+            unit = {"WR": "target", "TE": "target", "RB": "carry", "QB": "dropback"}[posn]
+            obj = {"id": pid, "name": r["name"], "pos": posn, "team": r["team"], "teamName": TEAM_NAMES.get(r["team"]),
+                   "games": int(r["games"]), "qualified": bool(r["qualified"]), "nQualified": r.get("n_qualified"),
+                   "minSample": f"{P.MIN_SAMPLE[posn][1]} {P.MIN_SAMPLE[posn][0]}",
+                   "seriesMetrics": [{"id": m, "label": BY_ID[m].label, "unit": BY_ID[m].unit, "polarity": BY_ID[m].polarity} for m in P.SERIES_METRICS[posn]],
+                   "weeks": weeks, "season": {m: r[m] for m in P.SERIES_METRICS[posn]}, "percentiles": pct, "change": change, "log": log, "next": nx, "epaUnit": unit,
+                   "throughWeek": self.through_week}
+            write(self.out, f"player/{pid}.json", obj)
+            index.append({"id": pid, "name": r["name"], "pos": posn, "team": r["team"],
+                          "vol": float(r["targets"] + r["carries"] + r["dropbacks"])})
+        index.sort(key=lambda x: -x["vol"])
+        return index
+
+    def run(self):
+        self.team_layer()
+        self.player_layer()
+        weeks = self.build_weeks()
+        self.build_teams()
+        idx = self.build_players()
+        write(self.out, "search.json", {"players": idx, "teams": [{"id": t, "name": n} for t, n in TEAM_NAMES.items()]})
+        write(self.out, "meta.json", {
+            "season": self.season, "throughWeek": self.through_week, "upcomingWeek": self.upcoming_week,
+            "weeks": weeks, "generatedAt": datetime.now(timezone.utc).isoformat(timespec="minutes"),
+            "metrics": as_json(), "teams": TEAM_NAMES, "records": self.records,
+        })
+        return self
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--season", type=int, default=2026)
+    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "app" / "public" / "data")
+    ap.add_argument("--cache", type=Path, default=Path(__file__).resolve().parents[1] / ".raw")
+    a = ap.parse_args()
+    Builder(a.season, a.out, a.cache).run()
+    print(f"wrote views to {a.out}")
+
+
+if __name__ == "__main__":
+    main()
