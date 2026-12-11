@@ -113,6 +113,7 @@ export function WeekBars({ points, throughWeek, unit, season, onPick, picked }: 
       <div style={{ position: 'relative', height: H, borderBottom: '1px solid var(--line2)' }}>
         {season != null && <span className="num" style={{ position: 'absolute', right: 0, top: Math.max(0, y(season) - 16), fontSize: 10, color: 'var(--text2)', background: 'var(--card)', padding: '0 3px', borderRadius: 3, zIndex: 1 }}>season {fmt(unit, season)}</span>}
         <span className="num" style={{ position: 'absolute', left: 0, top: 0, fontSize: 10, color: 'var(--faint)', zIndex: 1 }}>{fmt(unit, hi / 1.12)}</span>
+        <span className="num" style={{ position: 'absolute', left: 0, bottom: 2, fontSize: 10, color: 'var(--faint)', zIndex: 1 }}>{fmt(unit, lo)}</span>
         <div style={{ position: 'absolute', inset: 0, display: 'flex', gap: 3 }}>
           {weeks.map((w) => {
             const p = byWeek.get(w)
@@ -163,6 +164,8 @@ export function LineTrend({ points, league, unit, invert, throughWeek, xLabel = 
           <path d={d} fill="none" stroke="var(--text)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
         </svg>
         <span style={{ position: 'absolute', right: 0, top: Math.max(0, y(league) - 16), fontSize: 10, color: 'var(--muted)', background: 'var(--card)', padding: '0 4px' }}>{leagueLabel} {fmt(unit, league)}</span>
+        <span className="num" style={{ position: 'absolute', left: 0, top: 0, fontSize: 10, color: 'var(--faint)' }}>{fmt(unit, invert ? lo : hi)}</span>
+        <span className="num" style={{ position: 'absolute', left: 0, bottom: 0, fontSize: 10, color: 'var(--faint)' }}>{fmt(unit, invert ? hi : lo)}</span>
       </div>
       <div className="num" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--faint)', marginTop: 4 }}>
         <span>{xLabel} 1</span><span>{xLabel} {throughWeek}</span>

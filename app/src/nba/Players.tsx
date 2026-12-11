@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PctBar, WeekBars } from '../charts'
-import { Court } from '../court'
+import { ZoneBars } from '../court'
 import { fmt, href, ordinal, useData, useFollow } from '../lib'
 import type { PlayerTable, SearchIndex } from '../types'
 import { ChipRow, ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
@@ -87,6 +87,12 @@ export default function NbaPlayerPage({ id }: { id: string }) {
       <Header title={data.name} sub={<><a href={href('nba', 'team', data.team)} className="link">{data.teamName}</a> · {data.pos} · {data.games} games</>}
         right={<button className="iconbtn" aria-label={followed ? 'Unfollow player' : 'Follow player'} aria-pressed={followed} onClick={() => toggle('players', key)} style={{ color: followed ? 'var(--accent)' : undefined }}><Icon name="star" fill={followed} /></button>} />
       <main>
+        <div className="chips">
+          {data.missed > 0 && <span className="chip bad">Missed {data.team}'s last {data.missed} game{data.missed > 1 ? 's' : ''}</span>}
+          {data.recentMin != null && data.season.mpg != null && Math.abs(data.recentMin - data.season.mpg) >= 4 && (
+            <span className="chip">Minutes, last 5: {data.recentMin.toFixed(1)} (season {data.season.mpg.toFixed(1)})</span>
+          )}
+        </div>
         {data.next && (
           <a className="card accent" href={href('nba', 'game', data.next.game_id)} style={{ display: 'block' }}>
             <div className="card-head"><h2>Next: {data.next.home ? 'vs' : '@'} {data.next.opp} · {dayLabel(data.next.date)}</h2><span className="chev">›</span></div>
@@ -129,13 +135,13 @@ export default function NbaPlayerPage({ id }: { id: string }) {
 
         <section className="card">
           <div className="card-head"><h2>Shot profile</h2><InfoButton topic="nba-court" /></div>
-          <p className="cap">Big number = share of his shots from each zone. Color = his FG% there vs league average (blue = better). All minutes.</p>
-          <Court zones={data.zones} mode="diff" shareLabel="His shot share" fgLabel="His FG%" />
+          <p className="cap">Bars: share of his shots from each zone. Number and color: his points per shot there vs league (blue = better). All minutes.</p>
+          <ZoneBars zones={data.zones} goodWhen="high" who="him" shareLabel="His shot share" ppsLabel="Pts/shot" />
         </section>
 
         <section className="card">
           <div className="card-head"><h2>Season percentiles vs {POS_NAME[data.pos]}</h2><InfoButton topic="percentile" /></div>
-          <p className="cap">{data.qualified ? `Ranked against ${data.nQualified} ${POS_NAME[data.pos]} with at least ${data.minSample}. All minutes.` : `Not enough minutes to rank yet (needs ${data.minSample}).`}</p>
+          <p className="cap">{data.qualified ? `Ranked against ${data.nQualified} ${POS_NAME[data.pos]} with at least ${data.minSample}. All minutes, garbage time included. Shooting percentiles need enough attempts (3P: 75, FT: 40, rim: 40); 3P% is ranked after shrinking toward league average.` : `Not enough minutes to rank yet (needs ${data.minSample}).`}</p>
           {data.percentiles.map((r) => (
             <div key={r.id} className="pctrow">
               <span className="grow">{r.label}</span>

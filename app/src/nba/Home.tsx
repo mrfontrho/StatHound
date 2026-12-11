@@ -2,6 +2,11 @@ import { href, oppTierN, ordinal, rankTierN, useData, useFollow, useLocalFlag } 
 import { ErrorBox, Header, Icon, InfoButton, Loading, Rank } from '../ui'
 import type { NbaDay, NbaDayGame, NbaEdge, NbaMeta } from './types'
 
+/** Today's date on this device, YYYY-MM-DD. */
+export const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1)
+const finalTxt = (g: { away: string; home: string; final: { away: number; home: number } | null }) => g.final ? `Final: ${g.away} ${g.final.away}–${g.final.home} ${g.home}` : null
+
 const N = 30
 export const tipTime = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }) + ' ET'
 export const dayLabel = (d: string, today?: string) => {
@@ -25,6 +30,7 @@ function EdgeLine({ e }: { e: NbaEdge }) {
 
 function Spotlight({ g, kind }: { g: NbaDayGame; kind: 'mismatch' | 'clash' }) {
   const e = g.edges.reduce((a, b) => (kind === 'clash' ? (a.o + a.d <= b.o + b.d ? a : b) : (a.edge >= b.edge ? a : b)))
+  const exp = e.edge
   return (
     <a className="card accent game" href={href('nba', 'game', g.game_id)}>
       <div className="teams">
@@ -32,10 +38,15 @@ function Spotlight({ g, kind }: { g: NbaDayGame; kind: 'mismatch' | 'clash' }) {
         <span className="chev">›</span>
       </div>
       <div className="small">{tipTime(g.start)}{g.b2b.length > 0 ? ` · back-to-back: ${g.b2b.join(', ')}` : ''}</div>
-      {kind === 'clash' && <div style={{ fontSize: 13, marginTop: 6, fontWeight: 600 }}>Strength vs strength</div>}
+      {kind === 'clash' && <div className="chip" style={{ marginTop: 6, display: 'inline-block', fontWeight: 600 }}>Strength vs strength: {e.off} offense ({ordinal(e.o)}) meets {e.def} defense ({ordinal(e.d)})</div>}
       <div style={{ fontSize: 13, marginTop: 6 }}>
         <b>{e.off}</b> offense: {e.oVal} pts/100 vs average ({ordinal(e.o)} of {N})<br />
-        <b>{e.def}</b> defense: {e.dVal} pts/100 allowed vs average ({ordinal(e.d)} of {N})
+        <b>{e.def}</b> defense: {e.dVal} pts/100 allowed vs average ({ordinal(e.d)} of {N})<br />
+        Home court: {e.hVal}
+      </div>
+      <div className="row" style={{ fontSize: 13, marginTop: 6, gap: 8 }}>
+        <span className={'rk sm ' + (exp > 0 ? 'good' : exp < 0 ? 'bad' : 'mid')}>{signed(exp)}</span>
+        <span className="grow">{e.off} expected offense vs league, ± {e.band.toFixed(1)}{e.clear ? '' : ' (within normal noise)'}</span>
       </div>
     </a>
   )
@@ -46,17 +57,24 @@ function GameCard({ g }: { g: NbaDayGame }) {
     <a className="card game" href={href('nba', 'game', g.game_id)} style={{ padding: '12px 14px' }}>
       <div className="teams">
         <span><b>{g.away}</b> <span className="small">{g.awayRecord} @</span> <b>{g.home}</b> <span className="small">{g.homeRecord}</span></span>
-        <span className="small">{tipTime(g.start)}</span>
+        <span className="small">{g.final ? 'Final' : tipTime(g.start)}</span>
       </div>
+      {g.final && <div className="small" style={{ fontWeight: 600, color: 'var(--text)' }}>{finalTxt(g)}</div>}
       {g.edges.map((e) => <EdgeLine key={e.off} e={e} />)}
-      {g.b2b.length > 0 && <div className="small" style={{ fontSize: 11 }}>Back-to-back: {g.b2b.join(', ')}</div>}
+      {(g.b2b.length > 0 || g.out.some((n) => n > 0)) && (
+        <div className="small" style={{ fontSize: 11 }}>
+          {g.b2b.length > 0 && `Back-to-back: ${g.b2b.join(', ')}`}{g.b2b.length > 0 && g.out.some((n) => n > 0) ? ' · ' : ''}
+          {g.out.some((n) => n > 0) && `Regulars who missed the last game: ${g.away} ${g.out[0]}, ${g.home} ${g.out[1]}`}
+        </div>
+      )}
     </a>
   )
 }
 
 export default function NbaHome({ date }: { date?: string }) {
   const { data: meta, error: me } = useData<NbaMeta>('nba/meta.json')
-  const day = date ?? meta?.days[0] ?? null
+  const today = localToday()
+  const day = date ?? (meta ? (meta.days.find((d) => d >= today) ?? meta.days[meta.days.length - 1] ?? null) : null)
   const { data, error } = useData<NbaDay>(day ? `nba/day/${day}.json` : null)
   const [tips, setTips] = useLocalFlag('sh-nba-tips', true)
   const { follow } = useFollow()
@@ -86,21 +104,22 @@ export default function NbaHome({ date }: { date?: string }) {
         )}
 
         <nav className="weekchips" aria-label="Day">
-          {meta.days.map((d) => <a key={d} href={href('nba', 'day', d)} aria-current={d === data.date ? 'page' : undefined}>{d === meta.today ? 'Today' : new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })}</a>)}
+          {meta.days.map((d) => <a key={d} href={href('nba', 'day', d)} aria-current={d === data.date ? 'page' : undefined}>{d === today ? 'Today' : new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })}</a>)}
         </nav>
-        <div className="small" style={{ marginBottom: 4 }}>{dayLabel(data.date, meta.today)} · {data.games.length} games · stats through {dayLabel(data.through)}</div>
+        <div className="small" style={{ marginBottom: 4 }}>{dayLabel(data.date, today)} · {data.games.length} game{data.games.length === 1 ? "" : "s"} · stats through {dayLabel(data.through)}</div>
 
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h2 className="section-title">Biggest mismatches</h2>
+          <h2 className="section-title">Best offense-vs-defense edges</h2>
           <InfoButton topic="nba-ratings" />
         </div>
-        <p className="note" style={{ marginTop: -4 }}>Largest gap between an offense's points per 100 possessions and the defense it faces, both adjusted for schedule.</p>
+        <p className="note" style={{ marginTop: -4 }}>Schedule-adjusted offense + the defense it faces + home court ({signed(data.hca)} pts/100 per side this season). The ± band is two standard errors: most single-game edges sit inside normal noise.</p>
+        {data.spotlight.length === 0 && <p className="note">All of this day's games are final.</p>}
         {data.spotlight.map((s) => byId.get(s.game_id) && <Spotlight key={s.game_id} g={byId.get(s.game_id)!} kind={s.kind} />)}
 
         {data.featured.length > 0 && (
           <section className="card">
-            <div className="card-head"><h2>Efficient scorers vs a weak spot</h2><InfoButton topic="nba-court" /></div>
-            <p className="cap">Usage 22%+ and top 40% at their position in true shooting, facing a bottom-third defense in the zone they shoot from most. One per team.</p>
+            <div className="card-head"><h2>Efficient scorers, soft zones</h2><InfoButton topic="nba-court" /></div>
+            <p className="cap">Usage 20%+ and top 40% at their position in true shooting. Their shot mix meets a defense that gives up more points per shot than league average in those zones (shrunk heavily, since zone defense is noisy). Gap = extra points per 100 of their shots. One per game.</p>
             {data.featured.map((p) => (
               <a key={p.id} className="list-link" href={href('nba', 'player', p.id)}>
                 <div className="grow">
@@ -108,6 +127,7 @@ export default function NbaHome({ date }: { date?: string }) {
                   <div className="small" style={{ color: 'var(--text2)' }}>{p.stat}</div>
                   <div className="small" style={{ color: 'var(--text2)' }}>{p.opp}</div>
                 </div>
+                <span className="rk sm good" title={p.gapTxt}>{signed(p.gap)}</span>
                 <span className="chev">›</span>
               </a>
             ))}
@@ -120,7 +140,7 @@ export default function NbaHome({ date }: { date?: string }) {
         <h2 className="section-title">Other games</h2>
         <p className="note" style={{ marginTop: -4 }}>Each line: offense rank vs the defense it faces (pts/100, schedule-adjusted). Blue = good for that offense.</p>
         {data.games.filter((g) => !spotIds.has(g.game_id)).map((g) => <GameCard key={g.game_id} g={g} />)}
-        <p className="note">Pregame betting lines aren't in the free NBA data feed, so none are shown. No free injury feed either: check availability before relying on a matchup.</p>
+        <p className="note">Pregame betting lines aren't in the free NBA data feed, so none are shown. There's no injury feed either; "missed the last game" comes from box scores, so check availability before relying on a matchup.</p>
       </main>
     </>
   )

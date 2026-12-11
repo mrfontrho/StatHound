@@ -14,7 +14,7 @@ export const TOPICS: { id: string; title: string; blurb: string }[] = [
 export const NBA_TOPICS: { id: string; title: string; blurb: string }[] = [
   { id: 'nba-ratings', title: 'Ratings and possessions', blurb: 'Offensive, defensive and net rating' },
   { id: 'nba-factors', title: 'The four factors', blurb: 'Shooting, turnovers, rebounding, free throws' },
-  { id: 'nba-court', title: 'Shot-zone chart', blurb: 'Where shots come from and how they go in' },
+  { id: 'nba-court', title: 'Shot zones', blurb: 'Where shots come from and what they are worth' },
   { id: 'nba-usage', title: 'Usage and true shooting', blurb: 'How much a player carries, and how efficiently' },
   { id: 'nba-rest', title: 'Rest and back-to-backs', blurb: 'Schedule context for a game' },
 ]
@@ -124,7 +124,8 @@ Object.assign(BODY, {
       <li><span className="dot" /><span><b>Offensive rating</b> = points scored per 100 possessions. <b>Defensive rating</b> = points allowed per 100 (lower is better). <b>Net rating</b> = the difference.</span></li>
       <li><span className="dot" /><span>Net +5 is a strong team and +10 is elite. In the standings, about 3 points of net rating is worth roughly 8 wins over a full season.</span></li>
       <li><span className="dot" /><span><b>Schedule-adjusted</b> ratings account for who each team has played: a +6 against tough opponents counts more than +6 against weak ones.</span></li>
-      <li><span className="dot" /><span>Garbage time (4th quarter or later, margin 20+) is excluded, because blowout minutes with bench players distort team strength.</span></li>
+      <li><span className="dot" /><span><b>Garbage time</b> is excluded from team stats, because blowout minutes with bench players distort team strength. It starts in the 4th quarter or OT when the margin reaches 25+ with 9+ minutes left, 20+ with 6–9, 15+ with 3–6, or 10+ under 3, and stays on for the rest of the game. Player stats use all minutes.</span></li>
+      <li><span className="dot" /><span><b>Expected offense</b> on a game = the offense's schedule-adjusted rating vs league + the defense's + home court (measured from this season's games). The <b>± band</b> is two standard errors: single games swing about 13 pts/100, so with 20–25 games played most edges are within noise. Treat it as a ranking, not a forecast.</span></li>
     </ul>
   ),
   'nba-factors': (
@@ -137,17 +138,18 @@ Object.assign(BODY, {
   ),
   'nba-court': (
     <ul className="explain">
-      <li><span className="dot" /><span>The half court is split into five zones: <b>at the rim</b> (within 4 ft), <b>short mid-range</b> (5–13 ft), <b>long mid-range</b> (14 ft to the arc), <b>corner 3</b> and <b>above-break 3</b>.</span></li>
-      <li><span className="dot" /><span>The <b>big number</b> is how often the team or player shoots from that zone. The <b>small number</b> is the FG% there.</span></li>
-      <li><span className="dot" /><span>Team charts color each zone by <b>rank of 30</b>, with small samples pulled toward the league average before ranking. Player charts color by <b>FG% vs league average</b> in that zone.</span></li>
-      <li><span className="dot" /><span>On a game screen, color shows how the <b>defense</b> does in each zone, from the offense's point of view: <b>blue = a soft spot</b>. A big share in a blue zone is where a strength meets a weakness.</span></li>
-      <li><span className="dot" /><span>Hatched zones have fewer than 15 shots. Corner 3s are narrow on the court, so read them in the table under the chart.</span></li>
+      <li><span className="dot" /><span>Shots fall into five zones: <b>at the rim</b> (within 4 ft), <b>short mid-range</b> (5–13 ft), <b>long mid-range</b> (14 ft to the arc), <b>corner 3</b> and <b>above-break 3</b>.</span></li>
+      <li><span className="dot" /><span><b>Bar length</b> = how often the team or player shoots from that zone. The thin tick is the league's share, so you can see what's unusual.</span></li>
+      <li><span className="dot" /><span><b>Number and color</b> = <b>points per shot</b> there vs league (a made 3 is worth 3). Blue = better for whoever the chart is about; grey = within ±0.03 of league.</span></li>
+      <li><span className="dot" /><span>A defense's points per shot allowed in a zone is mostly luck over a few hundred shots, so it's pulled strongly toward league (300 shots of league average added for 2s, 750 for 3s). The <b>shot mix a defense allows</b> is steadier, which is what "shot quality allowed" measures.</span></li>
+      <li><span className="dot" /><span><b>Soft-zone gap</b> (featured players) = the opponent's shrunk points per shot allowed minus league, weighted by the player's own shot mix, in points per 100 of his shots.</span></li>
+      <li><span className="dot" /><span>Dashed bars have fewer than 15 shots. Tap a row for FG%, counts and rank.</span></li>
     </ul>
   ),
   'nba-usage': (
     <ul className="explain">
       <li><span className="dot" /><span><b>Usage rate</b> = the share of his team's possessions that end with his shot, free throws or turnover while he's on the floor. 20% is average; 30%+ is a lead option. It's a role stat (grey), not a grade.</span></li>
-      <li><span className="dot" /><span><b>True shooting %</b> = points per shooting attempt, counting threes and free throws. About 57–58% is league average.</span></li>
+      <li><span className="dot" /><span><b>True shooting %</b> = points per shooting attempt, counting threes and free throws. The ⓘ on each metric shows this season's median.</span></li>
       <li><span className="dot" /><span>High usage usually lowers efficiency, so a player who keeps a high TS% at high usage is rare.</span></li>
       <li><span className="dot" /><span>Rebound, assist, steal and block rates are estimates from game totals and his minutes, not from lineup data.</span></li>
     </ul>
@@ -156,7 +158,7 @@ Object.assign(BODY, {
     <ul className="explain">
       <li><span className="dot" /><span><b>Back-to-back (B2B)</b> = the second of games on consecutive nights. Teams tend to play a bit worse on the second night, and stars sometimes sit.</span></li>
       <li><span className="dot" /><span><b>Days of rest</b> counts full days off between games.</span></li>
-      <li><span className="dot" /><span>The free data has no injury report, so check availability before reading too much into a matchup.</span></li>
+      <li><span className="dot" /><span>The free data has no injury report. <b>Recently out</b> lists regulars (15+ min/game) missing from their team's latest box scores; it can't say why or whether they'll return.</span></li>
     </ul>
   ),
 })

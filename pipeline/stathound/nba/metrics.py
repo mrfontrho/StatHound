@@ -2,12 +2,15 @@
 
 Conventions (same spirit as the NFL side):
 - Regular season only. Rates are ratio-of-sums.
-- Garbage time: possessions that start in the 4th quarter or later with a margin of 20+ are excluded
-  from efficiency and shot-profile stats.
+- Garbage time (clock-aware, sticky): in the 4th quarter or OT, a game turns to garbage time once the margin at the
+  start of a possession is 25+ with 9+ minutes left, 20+ with 6-9, 15+ with 3-6, or 10+ with under 3 minutes left.
+  Once triggered it stays on for the rest of the game. Those possessions are excluded from efficiency and shot stats.
 - Shot zones (ESPN raw coordinates: x 0–50 ft across, basket near x=25, y≈5 ft from baseline):
   rim (≤4 ft), short mid (5–13 ft), long mid (14 ft to the arc), corner 3 (3PA with y ≤ 9), above-break 3.
   Heaves (40+ ft) are dropped from zone stats.
-- Zone defense is shrunk toward the league zone average (k=40 attempts) before ranking.
+- Zone efficiency is points per shot (PPS). Offense is shrunk toward league (k=100 attempts). Opponent PPS allowed
+  is mostly noise, so defense is shrunk hard (k=300 for 2s, k=750 for 3s) and the headline defensive zone
+  stat is frequency allowed plus "shot quality allowed" (opponent shot mix x league PPS per zone).
 """
 from __future__ import annotations
 
@@ -17,7 +20,8 @@ import pandas as pd
 ZONES = [("rim", "At the rim"), ("short", "Short mid-range"), ("long", "Long mid-range"),
          ("corner3", "Corner 3"), ("above3", "Above-break 3")]
 TEAM_METRICS = ["ortg", "drtg", "net", "efg", "tov", "orb", "ftr"]
-K_ZONE = 40
+K_OFF = 100
+K_DEF = {"rim": 300, "short": 300, "long": 300, "corner3": 750, "above3": 750}
 
 
 def prepare(pbp: pd.DataFrame) -> dict[str, pd.DataFrame]:
@@ -35,14 +39,20 @@ def prepare(pbp: pd.DataFrame) -> dict[str, pd.DataFrame]:
     pp["margin"] = (pp["home_score"] - pp["away_score"]).astype(float)
     first = pp.sort_values(["game_id", "game_play_number"]).groupby(["game_id", "possession_number", "offense_team_id"])
     poss = first.agg(period=("period_number", "first"), margin=("margin", "first"), home=("home_team_id", "first"),
-                     away=("away_team_id", "first")).reset_index()
+                     away=("away_team_id", "first"), clock=("start_quarter_seconds_remaining", "first"),
+                     seq=("game_play_number", "first")).reset_index()
     pts = (pp[(pp["scoring_play"] == True) & (pp["team_id"] == pp["offense_team_id"])]  # noqa: E712
            .groupby(["game_id", "possession_number", "offense_team_id"])["score_value"].sum())
     poss = poss.merge(pts.rename("pts").reset_index(), on=["game_id", "possession_number", "offense_team_id"], how="left")
     poss["pts"] = poss["pts"].fillna(0)
     poss["off"] = poss["offense_team_id"].astype(int)
     poss["def"] = np.where(poss["off"] == poss["home"], poss["away"], poss["home"]).astype(int)
-    poss["garbage"] = (poss["period"] >= 4) & (poss["margin"].abs() >= 20)
+    m, c = poss["margin"].abs(), poss["clock"].fillna(720)
+    trig = (poss["period"] >= 4) & (((c >= 540) & (m >= 25)) | ((c >= 360) & (c < 540) & (m >= 20))
+                                  | ((c >= 180) & (c < 360) & (m >= 15)) | ((c < 180) & (m >= 10)))
+    poss = poss.assign(trig=trig).sort_values(["game_id", "seq"])
+    poss["garbage"] = poss.groupby("game_id")["trig"].cummax().astype(bool)
+    poss = poss.drop(columns=["trig"])
     pkey = poss.set_index(["game_id", "possession_number", "offense_team_id"])["garbage"]
 
     # --- events tagged with garbage flag via their possession
@@ -73,7 +83,9 @@ def team_box(d: dict) -> pd.DataFrame:
     e["team"] = e["team_id"].astype(int)
     e["opp"] = e["opp"].astype(int)
     pz = poss[~poss["garbage"]]
-    g = pz.groupby(["game_id", "off"]).agg(poss=("pts", "size"), pts=("pts", "sum")).rename_axis(["game_id", "team"])
+    g = pz.groupby(["game_id", "off"]).agg(poss=("pts", "size")).rename_axis(["game_id", "team"])
+    g["pts"] = e[e["scoring_play"] == True].groupby(["game_id", "team"])["score_value"].sum()  # noqa: E712
+    g["pts"] = g["pts"].fillna(0)
     s = sh[~sh["garbage"]]
     shots = s.groupby(["game_id", "team"]).agg(fga=("made", "size"), fgm=("made", "sum"),
                                                fg3a=("is3", "sum"), fg3m=("made", lambda m: int((m * s.loc[m.index, "is3"]).sum())))
@@ -183,30 +195,45 @@ def schedule_adjust(b: pd.DataFrame, iters: int = 30) -> dict:
 
 
 def zone_table(sh: pd.DataFrame) -> pd.DataFrame:
-    """Per team zone frequency + FG% (offense) and FG% allowed (defense, shrunk), with ranks."""
-    s = sh[~sh["garbage"]].dropna(subset=["zone"])
+    """Per team zone frequency + points per shot (offense, lightly shrunk) and allowed (defense, heavily shrunk)."""
+    s = sh[~sh["garbage"]].dropna(subset=["zone"]).copy()
+    s["pv"] = s["made"] * np.where(s["is3"], 3, 2)
     lg = s.groupby("zone")["made"].mean()
-    o = s.groupby(["team", "zone"])["made"].agg(["sum", "size"]).rename(columns={"sum": "o_m", "size": "o_n"})
+    lpps = s.groupby("zone")["pv"].mean()
+    o = s.groupby(["team", "zone"]).agg(o_m=("made", "sum"), o_n=("made", "size"), o_p=("pv", "sum"))
     o["o_share"] = o["o_n"] / o.groupby(level=0)["o_n"].transform("sum")
-    d = s.groupby(["opp", "zone"])["made"].agg(["sum", "size"]).rename(columns={"sum": "d_m", "size": "d_n"})
+    d = s.groupby(["opp", "zone"]).agg(d_m=("made", "sum"), d_n=("made", "size"), d_p=("pv", "sum"))
     d.index.names = ["team", "zone"]
     d["d_share"] = d["d_n"] / d.groupby(level=0)["d_n"].transform("sum")
     z = o.join(d, how="outer").fillna(0).reset_index()
     z["lg"] = z["zone"].map(lg)
+    z["lg_pps"] = z["zone"].map(lpps)
+    kd = z["zone"].map(K_DEF)
     z["o_fg"] = z["o_m"] / z["o_n"].replace(0, np.nan)
     z["d_fg"] = z["d_m"] / z["d_n"].replace(0, np.nan)
-    z["o_fg_s"] = (z["o_m"] + K_ZONE * z["lg"]) / (z["o_n"] + K_ZONE)
-    z["d_fg_s"] = (z["d_m"] + K_ZONE * z["lg"]) / (z["d_n"] + K_ZONE)
-    z["o_rank"] = z.groupby("zone")["o_fg_s"].rank(ascending=False, method="min")
-    z["d_rank"] = z.groupby("zone")["d_fg_s"].rank(ascending=True, method="min")
+    z["o_fg_s"] = (z["o_m"] + K_OFF * z["lg"]) / (z["o_n"] + K_OFF)
+    z["d_fg_s"] = (z["d_m"] + kd * z["lg"]) / (z["d_n"] + kd)
+    z["o_pps"] = (z["o_p"] + K_OFF * z["lg_pps"]) / (z["o_n"] + K_OFF)
+    z["d_pps"] = (z["d_p"] + kd * z["lg_pps"]) / (z["d_n"] + kd)
+    z["o_rank"] = z.groupby("zone")["o_pps"].rank(ascending=False, method="min")
+    z["d_rank"] = z.groupby("zone")["d_pps"].rank(ascending=True, method="min")
     z["o_share_rank"] = z.groupby("zone")["o_share"].rank(ascending=False, method="min")
     z["d_share_rank"] = z.groupby("zone")["d_share"].rank(ascending=False, method="min")
     return z
 
 
+def shot_quality(z: pd.DataFrame) -> pd.DataFrame:
+    """Expected points per shot from shot mix alone (league PPS per zone), for offense and allowed on defense."""
+    q = z.assign(oq=z["o_share"] * z["lg_pps"], dq=z["d_share"] * z["lg_pps"]).groupby("team")[["oq", "dq"]].sum()
+    q["oq_rank"] = q["oq"].rank(ascending=False, method="min")
+    q["dq_rank"] = q["dq"].rank(ascending=True, method="min")
+    return q
+
+
 def league_zones(sh: pd.DataFrame) -> pd.DataFrame:
     s = sh[~sh["garbage"]].dropna(subset=["zone"])
-    lz = s.groupby("zone")["made"].agg(["mean", "size"])
+    s = s.assign(pv=s["made"] * np.where(s["is3"], 3, 2))
+    lz = s.groupby("zone").agg(mean=("made", "mean"), size=("made", "size"), pps=("pv", "mean"))
     lz["share"] = lz["size"] / lz["size"].sum()
     return lz
 

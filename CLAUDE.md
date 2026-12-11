@@ -19,7 +19,7 @@ cd app && npm ci && npm run build && npm run preview   # then: node scripts/scre
 
 ## Conventions (keep these)
 - Color is driven by metric polarity: blue = good, orange = bad, grey = role/middle, teal/violet = style. Never color a role or style stat good/bad.
-- NBA: per-100-possession team stats; garbage time = 4th quarter+ with margin 20+; ranks 1–30 (tiers: top/bottom 10). Player rates use all minutes.
+- NBA: per-100-possession team stats; garbage time = clock-aware, sticky (4th/OT: 25+ with 9+ min, 20+ 6–9, 15+ 3–6, 10+ under 3); zone efficiency = points per shot, defense shrunk hard; ranks 1–30 (tiers: top/bottom 10). Player rates use all minutes.
 - Team ranks 1–32 (1st = best for that unit). Players get percentiles within position, only when qualified.
 - Rates are ratio-of-sums. Garbage time (wp outside 0.10–0.90) is excluded from efficiency. Small-sample area stats are shrunk toward league average.
 - Generated text is factual: no predictions. `build.py` asserts a banned-word list on matchup facts.

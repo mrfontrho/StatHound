@@ -1,4 +1,4 @@
-# StatHound — Design Doc (v0.4: built, GitHub Pages)
+# StatHound — Design Doc (v0.6: NFL + NBA built, GitHub Pages)
 
 > A data-first NFL stats app (NBA later) built on free nflverse data. It is designed for a phone. It focuses on **player trends, team tendencies and upcoming matchups**, and every stat comes with the context needed to read it.
 >
@@ -228,3 +228,12 @@ Timing assumes I'm doing the build in sessions you kick off. Calendar time depen
 
 ## 11. Open questions
 Answered: pinned team (auto: biggest mismatch), lines (keep), hosting (GitHub Pages), go-ahead (built).
+
+## NBA (v2, 2026-12-11)
+- **Data:** sportsdataverse ESPN play-by-play, box scores and schedule. No pregame lines and no injury feed. Availability is inferred from box scores.
+- **Screens:** Games (day chips, offense-vs-defense edges with a ± band, soft-zone scorers), Game, Teams (table plus quadrant), Team, Players (G/F/C tables), Player, Learn.
+- **Metrics:**
+  - Team stats are per 100 possessions, with clock-aware garbage time excluded.
+  - Shot zones use points per shot. Defensive zones are heavily shrunk.
+  - Ratings are schedule-adjusted, plus a home-court term.
+- See `docs/reviews/nba-v1-expert-review.md` for the review and the v2 changes.

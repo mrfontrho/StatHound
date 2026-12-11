@@ -4,7 +4,7 @@ on:
   push:
     branches: [claude/fervent-babbage-tsel9g, main]
   schedule:
-    - cron: '17 11 * * *'   # daily, after nflverse's overnight refresh
+    - cron: '17 10 * * *'   # daily, after nflverse's overnight refresh
   workflow_dispatch:
 
 permissions:

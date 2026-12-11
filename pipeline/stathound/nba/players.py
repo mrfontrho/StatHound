@@ -1,5 +1,6 @@
 """NBA player metrics from ESPN box scores (all minutes) plus play-by-play shot zones.
 
+Player rates use all minutes, garbage time included (box scores have no clock split); team stats exclude it.
 Rate stats use Basketball-Reference style on-floor estimates built from game totals, summed over games
 (ratio-of-sums), so a player's season rate weights each game by his minutes.
 """
@@ -12,9 +13,12 @@ import pandas as pd
 
 POS_GROUP = {"G": "G", "F": "F", "C": "C"}
 MIN_MINUTES, MIN_GAMES = 200, 8
+K_FG3, MIN_FG3A = 150, 75      # 3P% shrunk toward league with 150 attempts; percentile only from 75 attempts
+MIN_FTA, MIN_RIM = 40, 40
+K_PPS = 60                      # player zone points-per-shot shrinkage
 POS_METRICS = {
-    "G": ["usg", "ts", "fg3", "ast_pct", "tov_pct", "stl_pct", "rim_share", "fg3a36"],
-    "F": ["usg", "ts", "fg3", "orb_pct", "drb_pct", "ast_pct", "stl_pct", "blk_pct", "rim_share"],
+    "G": ["usg", "ts", "fg3", "ft", "ast_pct", "tov_pct", "stl_pct", "unast", "rim_share", "fg3a36"],
+    "F": ["usg", "ts", "fg3", "ft", "orb_pct", "drb_pct", "ast_pct", "stl_pct", "blk_pct", "rim_share"],
     "C": ["usg", "ts", "rim_fg", "orb_pct", "drb_pct", "blk_pct", "ast_pct", "tov_pct"],
 }
 SERIES_METRICS = ["mpg", "usg", "ts", "pts", "fg3a36"]
@@ -67,8 +71,10 @@ def ratios(g: pd.DataFrame) -> pd.Series:
     # Assist rate: AST / (((MP / (TmMP/5)) * TmFGM) - FGM)
     denom = ((g["minutes"] / (g["t_min"] / 5)) * g["t_fgm"] - g["field_goals_made"]).sum()
     x["ast_pct"] = s["assists"] / denom if denom and not math.isnan(denom) else np.nan
-    plays = fga + 0.44 * fta + s["assists"] + tov
+    plays = fga + 0.44 * fta + tov
     x["tov_pct"] = tov / plays if plays else np.nan
+    x["ft"] = s["free_throws_made"] / fta if fta else np.nan
+    x["fta"] = fta
     share = g["minutes"] / (g["t_min"] / 5)  # share of team time on floor
     x["orb_pct"] = s["offensive_rebounds"] / (share * (g["t_orb"] + g["o_drb"])).sum()
     x["drb_pct"] = s["defensive_rebounds"] / (share * (g["t_drb"] + g["o_orb"])).sum()
@@ -82,7 +88,9 @@ def zone_profile(shots: pd.DataFrame) -> pd.DataFrame:
     """Per player zone attempts/makes (all minutes)."""
     s = shots.dropna(subset=["zone", "athlete_id_1"]).copy()
     s["pid"] = s["athlete_id_1"].astype("int64").astype(str)
-    return s.groupby(["pid", "zone"])["made"].agg(["sum", "size"]).rename(columns={"sum": "m", "size": "n"}).reset_index()
+    s["pv"] = s["made"] * np.where(s["is3"], 3, 2)
+    s["unast"] = (s["made"] == 1) & (s["is_assisted"] != True)  # noqa: E712
+    return s.groupby(["pid", "zone"]).agg(m=("made", "sum"), n=("made", "size"), p=("pv", "sum"), u=("unast", "sum")).reset_index()
 
 
 def season_table(p: pd.DataFrame, zp: pd.DataFrame) -> pd.DataFrame:
@@ -98,6 +106,10 @@ def season_table(p: pd.DataFrame, zp: pd.DataFrame) -> pd.DataFrame:
     t["rim_share"] = (z["n"]["rim"] / n_all).reindex(t.index)
     t["rim_fg"] = (z["m"]["rim"] / z["n"]["rim"].replace(0, np.nan)).reindex(t.index)
     t["rim_n"] = z["n"]["rim"].reindex(t.index)
+    t["unast"] = (zp.groupby("pid")["u"].sum() / zp.groupby("pid")["m"].sum().replace(0, np.nan)).reindex(t.index)
+    made3 = t["fg3"] * t["fg3a"]
+    lg3 = made3.sum() / t["fg3a"].sum()
+    t["fg3_s"] = (made3.fillna(0) + K_FG3 * lg3) / (t["fg3a"] + K_FG3)
     t["qualified"] = (t["minutes"] >= MIN_MINUTES) & (t["games"] >= MIN_GAMES) & t["pos"].notna()
     for pos, mets in POS_METRICS.items():
         q = t["qualified"] & (t["pos"] == pos)
@@ -105,7 +117,11 @@ def season_table(p: pd.DataFrame, zp: pd.DataFrame) -> pd.DataFrame:
         for m in mets:
             vals = t.loc[q, m]
             if m == "rim_fg":
-                vals = t.loc[q & (t["rim_n"] >= 40), m]
+                vals = t.loc[q & (t["rim_n"] >= MIN_RIM), m]
+            elif m == "fg3":   # rank the shrunk value, only with enough attempts
+                vals = t.loc[q & (t["fg3a"] >= MIN_FG3A), "fg3_s"]
+            elif m == "ft":
+                vals = t.loc[q & (t["fta"] >= MIN_FTA), m]
             pct = vals.rank(pct=True, ascending=m not in LOWER_BETTER) * 100
             t.loc[pct.index, f"pct_{m}"] = pct.round()
     return t

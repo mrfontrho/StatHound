@@ -29,8 +29,11 @@ def test_days_and_games():
     m = j("meta.json")
     for day in m["days"]:
         d = j(f"day/{day}.json")
-        teams = [p["team"] for p in d["featured"]]
-        assert len(teams) == len(set(teams))
+        gids = [p["game_id"] for p in d["featured"]]
+        assert len(gids) == len(set(gids))  # at most one featured player per game
+        assert all(p["gap"] >= 2 and p["pct"] >= 60 and p["usg"] >= 0.20 for p in d["featured"])
+        kinds = [s["kind"] for s in d["spotlight"]]
+        assert "clash" not in kinds[1:]  # the clash game leads when present
         mm = [next(g for g in d["games"] if g["game_id"] == s["game_id"])["mismatch"] for s in d["spotlight"] if s["kind"] == "mismatch"]
         assert mm == sorted(mm, reverse=True)
         for g in d["games"]:
@@ -52,6 +55,9 @@ def test_players():
         p = json.loads(open(f).read())
         if not p["qualified"]:
             assert all(r["pct"] is None for r in p["percentiles"])
+        for r in p["percentiles"]:
+            if r["id"] == "fg3" and p["attempts"]["fg3"] < 75:
+                assert r["pct"] is None
         weeks = [w["week"] for w in p["weeks"]]
         assert weeks == sorted(weeks) and len(weeks) == len(set(weeks))
         assert abs(sum(z["share"] for z in p["zones"]) - 1) < 0.02 or sum(z["n"] for z in p["zones"]) == 0
@@ -84,3 +90,25 @@ def test_pbp_points_match_box():
     assert (jn["pbp"] == jn["box"]).mean() > 0.99
     d = M.prepare(pbp)
     assert 0.02 < d["poss"]["garbage"].mean() < 0.15
+
+
+@pytest.mark.skipif(not RAW.exists(), reason="raw NBA cache not present")
+def test_team_points_and_possessions_match_box():
+    """With garbage time switched off, play-by-play team points equal box points, and play-by-play
+    possessions sit within ~4% of the box-score estimate (FGA − ORB + TOV + 0.44 FTA)."""
+    from stathound.nba import metrics as M
+    pbp = pd.read_parquet(next(RAW.glob("pbp_*.parquet")))
+    tb = pd.read_parquet(next(RAW.glob("team_box_*.parquet")))
+    d = M.prepare(pbp)
+    for k in ("ev", "poss", "shots"):
+        d[k] = d[k].assign(garbage=False)
+    b = M.team_box(d).set_index(["game_id", "team"])
+    t = tb[tb["season_type"] == 2].copy()
+    t["team"] = t["team_id"].astype(int)
+    t = t.set_index(["game_id", "team"])
+    jn = b.join(t[["team_score", "field_goals_attempted", "offensive_rebounds", "total_turnovers", "free_throws_attempted"]], how="inner")
+    assert len(jn) > 100
+    assert (jn["pts"] == jn["team_score"].astype(float)).mean() > 0.99
+    est = jn["field_goals_attempted"] - jn["offensive_rebounds"] + jn["total_turnovers"] + 0.44 * jn["free_throws_attempted"]
+    ratio = jn["poss"].sum() / est.sum()
+    assert 0.96 < ratio < 1.04, ratio

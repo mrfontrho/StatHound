@@ -108,6 +108,16 @@ class Builder:
         z["team"] = z["team"].map(self.abbr)
         self.z = z
         self.lz = M.league_zones(self.d["shots"])
+        q = M.shot_quality(self.z.assign(team=self.z["team"]))
+        self.sq = q
+        # home-court edge per side and per-game rating noise, from this season's games
+        gm = self.d["games"].set_index("game_id")
+        bx = self.box.assign(rtg=100 * self.box["pts"] / self.box["poss"],
+                             home=self.box["team"].to_numpy() == gm["home"].reindex(self.box["game_id"]).to_numpy())
+        hr = bx.groupby("home").apply(lambda x: 100 * x["pts"].sum() / x["poss"].sum())
+        self.hca = float((hr.get(True, 0) - hr.get(False, 0)) / 2)
+        self.sd = float(bx["rtg"].std())
+        self.gp = self.box.groupby("team_a")["game_id"].nunique()
         self.rest = M.rest_days(self.sched)
         done = self.sched[self.sched["status_type_completed"] == True]  # noqa: E712
         self.done = done
@@ -125,6 +135,28 @@ class Builder:
         self.pg = P.game_frame(self.pb, self.tb)
         self.zp = P.zone_profile(self.d["shots"])
         self.ps = P.season_table(self.pg, self.zp)
+        self.availability()
+
+    def availability(self):
+        """Box-score availability: trailing team games a regular player has missed, and recent minutes."""
+        self.team_games = {tm: list(self.box[self.box["team_a"] == tm].sort_values("date")["game_id"].astype(str)) for tm in self.t.index}
+        played = self.pg.assign(gid=self.pg["game_id"].astype(str)).groupby("pid")["gid"].apply(set)
+        self.missed, self.outs = {}, {}
+        for pid, r in self.ps.iterrows():
+            tg = self.team_games.get(r["team"], [])
+            have = played.get(pid, set())
+            k = 0
+            for gid in reversed(tg):
+                if gid in have:
+                    break
+                k += 1
+            self.missed[pid] = k
+            if k >= 1 and r["mpg"] >= 15 and r["games"] >= 5:
+                self.outs.setdefault(r["team"], []).append(
+                    {"id": pid, "name": r["name"], "mpg": round(float(r["mpg"]), 1), "missed": k,
+                     "txt": f"Missed last {k} game{'s' if k != 1 else ''} · {r['mpg']:.1f} min/game"})
+        for tm in self.outs:
+            self.outs[tm].sort(key=lambda x: -x["mpg"])
 
     # ---------- helpers ----------
     def zone_cells(self, team: str, side: str, share_of: str | None = None) -> list[dict]:
@@ -137,18 +169,26 @@ class Builder:
             out.append({
                 "zone": zid, "label": lab,
                 "fg": row[f"{side}_fg"].iloc[0] if len(row) else None,
+                "pps": row[f"{side}_pps"].iloc[0] if len(row) else None,
                 "rank": row[f"{side}_rank"].iloc[0] if len(row) else None,
                 "n": int(row[f"{side}_n"].iloc[0]) if len(row) else 0,
                 "share": sh[share_col].iloc[0] if len(sh) else 0,
+                "shareRank": (sh["o_share_rank" if share_col == "o_share" else "d_share_rank"].iloc[0] if len(sh) else None),
                 "lgFg": round(float(self.lz.at[zid, "mean"]), 4), "lgShare": float(self.lz.at[zid, "share"]),
+                "lgPps": round(float(self.lz.at[zid, "pps"]), 4),
             })
         return out
 
-    def edge(self, o: str, d: str) -> dict:
+    def edge(self, o: str, d: str, home: bool | None = None) -> dict:
+        """Expected offense vs league (pts/100): schedule-adjusted offense + defense + home court, with a 2-SE band."""
         a = self.adj
         oa, da = a["off"][o] - a["lg"], a["def"][d] - a["lg"]
+        h = 0.0 if home is None else (self.hca if home else -self.hca)
+        se = self.sd * math.sqrt(1 / self.gp.get(o, 1) + 1 / self.gp.get(d, 1))
+        e = float(oa + da + h)
         return {"off": o, "def": d, "o": a["off_rank"][o], "d": a["def_rank"][d],
-                "oVal": signed(oa, 1), "dVal": signed(da, 1), "edge": float(oa + da),
+                "oVal": signed(oa, 1), "dVal": signed(da, 1), "hVal": signed(h, 1), "edge": e,
+                "band": round(2 * se, 1), "clear": bool(abs(e) > 2 * se),
                 "clash": float(min(oa, -da))}
 
     def rest_txt(self, team: str, gid: str) -> str:
@@ -167,27 +207,51 @@ class Builder:
         top = z.sort_values("share", ascending=False).iloc[0]
         return top["zone"], float(top["share"]), int(top["n"])
 
+    def zone_pps(self, pid: str):
+        """Player's zones with shrunk points per shot (toward league), share and attempts."""
+        z = self.zp[self.zp["pid"] == pid]
+        if not len(z) or z["n"].sum() < 30:
+            return None
+        lp = z["zone"].map(self.lz["pps"])
+        return z.assign(share=z["n"] / z["n"].sum(), pps=(z["p"] + P.K_PPS * lp) / (z["n"] + P.K_PPS), lg=lp)
+
+    def main_zone(self, pid: str):
+        z = self.zone_pps(pid)
+        if z is None:
+            return None
+        top = z.sort_values("share", ascending=False).iloc[0]
+        return top["zone"], float(top["share"]), int(top["n"])
+
     def player_card(self, pid: str, d: str) -> dict | None:
+        """Where the player's shots go meets how often and how well the opponent lets that zone be used.
+        gap = shot-weighted (opponent PPS allowed − league PPS), pts per 100 of his shots, over his main zones."""
         r = self.ps.loc[pid]
-        mz = self.main_zone(pid)
-        if mz is None or pd.isna(r.get("pct_ts")):
+        z = self.zone_pps(pid)
+        if z is None or pd.isna(r.get("pct_ts")):
             return None
-        zid, share, _ = mz
-        dz = self.z[(self.z["team"] == d) & (self.z["zone"] == zid)]
-        if not len(dz):
+        z = z[(z["share"] >= 0.15) & (z["n"] >= 25)]
+        if not len(z):
             return None
-        orank, dfg = dz["d_rank"].iloc[0], dz["d_fg"].iloc[0]
-        lg = round(float(self.lz.at[zid, "mean"]), 4)
+        dz = self.z[self.z["team"] == d].set_index("zone")
+        z = z.assign(d_pps=z["zone"].map(dz["d_pps"]), d_rank=z["zone"].map(dz["d_rank"]),
+                     d_share=z["zone"].map(dz["d_share"]), d_share_rank=z["zone"].map(dz["d_share_rank"]))
+        z["opp_gap"] = 100 * (z["d_pps"] - z["lg"])
+        z["own_gap"] = 100 * (z["pps"] - z["lg"])
+        gap = float((z["share"] * z["opp_gap"]).sum() / z["share"].sum())
+        top = z.sort_values("share", ascending=False).iloc[0]
+        zid, orank = top["zone"], top["d_rank"]
         return {"id": pid, "name": r["name"], "pos": r["pos"], "team": r["team"],
                 "stat": f"Usage {r['usg'] * 100:.0f}% · TS {r['ts'] * 100:.1f}% ({ordinal(r['pct_ts'])} pct among {r['pos']}s)",
                 "pct": r["pct_ts"], "pctTier": pct_tier(r["pct_ts"], "higher"),
-                "opp": f"Most shots {ZONE_TXT[zid]} ({share * 100:.0f}%). {d} allows {dfg * 100:.1f}% there "
-                       f"(league {lg * 100:.1f}%) · {ordinal(orank)} of {N}",
-                "oppRank": orank, "oppTier": opp_tier(orank), "usg": r["usg"],
-                "score": r["pct_ts"] / 100 + (orank - 1) / (N - 1)}
+                "opp": f"Most shots {ZONE_TXT[zid]} ({top['share'] * 100:.0f}%, {top['pps']:.2f} pts/shot; league {top['lg']:.2f}). "
+                       f"{d} allows {top['d_pps']:.2f} there · {ordinal(orank)} of {N}",
+                "gap": round(gap, 1), "gapTxt": f"{signed(gap, 1)} pts per 100 of his shots vs a league-average defense",
+                "oppRank": orank, "oppTier": opp_tier(orank), "usg": r["usg"], "zone": zid,
+                "own": round(float(top["own_gap"]), 1), "out": self.missed.get(pid, 0)}
 
     def watch(self, o: str, d: str) -> list[dict]:
         t = self.ps[(self.ps["team"] == o) & self.ps["qualified"]]
+        t = t[t.index.map(lambda p: self.missed.get(p, 0) == 0)]
         t = t.assign(load=t["usg"] * t["mpg"]).sort_values("load", ascending=False).head(3)
         return [c for c in (self.player_card(pid, d) for pid in t.index) if c]
 
@@ -198,11 +262,12 @@ class Builder:
             dz = self.z[(self.z["team"] == d) & (self.z["zone"] == zid)]
             if not len(oz) or not len(dz):
                 continue
-            osr, dr = oz["o_share_rank"].iloc[0], dz["d_rank"].iloc[0]
-            if osr <= 10 and dr >= 21:
-                c.append((2 + (dr - osr) / N,
+            osr, dsr = oz["o_share_rank"].iloc[0], dz["d_share_rank"].iloc[0]
+            lgs = float(self.lz.at[zid, "share"])
+            if osr <= 10 and dsr <= 10 and oz["o_share"].iloc[0] >= 1.15 * lgs and dz["d_share"].iloc[0] >= 1.1 * lgs:
+                c.append((2 + (20 - osr - dsr) / N,
                           f"{o} takes {oz['o_share'].iloc[0] * 100:.0f}% of its shots {ZONE_TXT[zid]} ({ordinal(osr)} most). "
-                          f"{d} allows {dz['d_fg'].iloc[0] * 100:.1f}% there ({ordinal(dr)} of {N}; league {round(float(self.lz.at[zid, 'mean']), 4) * 100:.1f}%).", "zone"))
+                          f"{d} lets opponents take {dz['d_share'].iloc[0] * 100:.0f}% there ({ordinal(dsr)} most; league {lgs * 100:.0f}%).", "zone"))
         r, t = self.r, self.t
         if r.at[o, "orb"] <= 8 and r.at[d, "d_orb"] >= 22:
             c.append((1.5, f"{o} rebounds {t.at[o, 'orb'] * 100:.1f}% of its misses ({ordinal(r.at[o, 'orb'])}). "
@@ -222,7 +287,7 @@ class Builder:
             assert not any(b in f["text"].lower() for b in BANNED), f["text"]
         return out
 
-    def side(self, o: str, d: str, gid: str) -> dict:
+    def side(self, o: str, d: str, gid: str, home: bool | None = None) -> dict:
         rows = []
         for om, dm, lab in PAIRS:
             row = {"id": om, "label": lab, "o": self.r.at[o, om], "d": self.r.at[d, dm],
@@ -232,60 +297,79 @@ class Builder:
             if om == "ortg":
                 row["oAdj"], row["dAdj"] = self.adj["off_rank"][o], self.adj["def_rank"][d]
             rows.append(row)
-        e = self.edge(o, d)
+        e = self.edge(o, d, home)
         return {"off": o, "def": d, "rows": rows, "facts": self.facts(o, d),
                 "zones": self.zone_cells(d, "d", share_of=o), "players": self.watch(o, d),
                 "trend": f"Last 10 games: {o} offense ranks {ordinal(self.r10.at[o, 'ortg'])} in rating (season {ordinal(self.r.at[o, 'ortg'])}); "
                          f"{d} defense ranks {ordinal(self.r10.at[d, 'drtg'])} (season {ordinal(self.r.at[d, 'drtg'])}).",
                 "sos": f"{o} has played the {ordinal(self.adj['sos_rank'][o])}-toughest schedule; {d} the {ordinal(self.adj['sos_rank'][d])}-toughest.",
-                "mismatch": e["edge"], "clash": e["clash"], "oAdjRank": e["o"], "dAdjRank": e["d"]}
+                "mismatch": e["edge"], "clash": e["clash"], "oAdjRank": e["o"], "dAdjRank": e["d"], "edge": e,
+                "shotQ": {"o": round(float(self.sq.at[o, "oq"]), 3), "oRank": self.sq.at[o, "oq_rank"],
+                          "d": round(float(self.sq.at[d, "dq"]), 3), "dRank": self.sq.at[d, "dq_rank"]},
+                "out": self.outs.get(o, [])[:4]}
 
     # ---------- views ----------
     def build_days(self) -> list[str]:
-        up = self.sched[(self.sched["status_type_completed"] != True) & (pd.to_datetime(self.sched["game_date"]).dt.date >= self.today)]  # noqa: E712
-        days = sorted(str(x) for x in up["game_date"].unique())[:5]
+        """Yesterday (with finals) plus the next 5 game days. The app picks the day by the device's date."""
+        start = self.today - pd.Timedelta(days=1)
+        sd = pd.to_datetime(self.sched["game_date"]).dt.date
+        up = self.sched[sd >= start]
+        days = sorted(str(x) for x in up["game_date"].unique())[:6]
         for day in days:
             games, cands = [], []
             for _, g in up[up["game_date"].astype(str) == day].sort_values("start_date").iterrows():
                 a, h, gid = g["away_abbreviation"], g["home_abbreviation"], g["game_id"]
                 if a not in self.t.index or h not in self.t.index:
                     continue
-                sa, sh = self.side(a, h, gid), self.side(h, a, gid)
+                final = None
+                if g["status_type_completed"] == True:  # noqa: E712
+                    final = {"away": int(g["away_score"]), "home": int(g["home_score"])}
+                sa, sh = self.side(a, h, gid, False), self.side(h, a, gid, True)
                 mm = {"game_id": gid, "away": a, "home": h, "awayName": self.names.get(a), "homeName": self.names.get(h),
                       "awayRecord": self.records.get(a), "homeRecord": self.records.get(h), "start": g["start_date"], "date": str(g["game_date"]),
-                      "sides": [sa, sh], "rest": [self.rest_txt(a, gid), self.rest_txt(h, gid)],
-                      "restDays": [self.rest.get((a, gid)), self.rest.get((h, gid))], "through": self.through,
+                      "final": final, "sides": [sa, sh], "rest": [self.rest_txt(a, gid), self.rest_txt(h, gid)],
+                      "restDays": [self.rest.get((a, gid)), self.rest.get((h, gid))], "through": self.through, "hca": round(self.hca, 1),
                       "pace": [{"team": x, "v": self.pace[x], "rank": self.pace_rank[x]} for x in (a, h)]}
                 write(self.out, f"game/{gid}.json", mm)
                 games.append({"game_id": gid, "away": a, "home": h, "awayRecord": self.records.get(a), "homeRecord": self.records.get(h),
-                              "start": g["start_date"], "edges": [self.edge(a, h), self.edge(h, a)],
+                              "start": g["start_date"], "final": final, "edges": [sa["edge"], sh["edge"]],
                               "mismatch": max(sa["mismatch"], sh["mismatch"]), "clash": max(sa["clash"], sh["clash"]),
-                              "b2b": [x for x in (a, h) if self.rest.get((x, gid)) == 0]})
-                cands += [(gid, a, h), (gid, h, a)]
+                              "b2b": [x for x in (a, h) if self.rest.get((x, gid)) == 0],
+                              "out": [len(self.outs.get(a, [])), len(self.outs.get(h, []))]})
+                if final is None:
+                    cands += [(gid, a, h), (gid, h, a)]
             if not games:
                 continue
-            top = sorted(games, key=lambda x: -x["mismatch"])[:3]
-            spot = [{"game_id": x["game_id"], "kind": "mismatch"} for x in top]
-            clash = max(games, key=lambda x: x["clash"])
-            if clash["clash"] > 0 and clash["game_id"] not in {x["game_id"] for x in top}:
-                spot.append({"game_id": clash["game_id"], "kind": "clash"})
+            live = [x for x in games if x["final"] is None]
+            spot = []
+            if live:
+                top = sorted(live, key=lambda x: -x["mismatch"])[:3]
+                spot = [{"game_id": x["game_id"], "kind": "mismatch"} for x in top]
+                clash = max(live, key=lambda x: x["clash"])
+                if clash["clash"] > 0:
+                    spot = [x for x in spot if x["game_id"] != clash["game_id"]][:3]
+                    spot.insert(0, {"game_id": clash["game_id"], "kind": "clash"})
             write(self.out, f"day/{day}.json", {"date": day, "through": self.through, "games": games, "spotlight": spot,
-                                                 "featured": self.featured(cands)})
+                                                 "featured": self.featured(cands), "hca": round(self.hca, 1)})
         return days
 
     def featured(self, cands) -> list[dict]:
+        """Efficient lead options (TS ≥ 60th pct, usage ≥ 20%) whose shot diet meets a defense that gives up
+        above-league points per shot there. At most one per game."""
         out = []
         for gid, o, d in cands:
-            q = self.ps[(self.ps["team"] == o) & self.ps["qualified"] & (self.ps["usg"] >= 0.22)]
+            q = self.ps[(self.ps["team"] == o) & self.ps["qualified"] & (self.ps["usg"] >= 0.20) & (self.ps["pct_ts"] >= 60)]
             for pid in q.index:
+                if self.missed.get(pid, 0):
+                    continue
                 c = self.player_card(pid, d)
-                if c and c["pct"] >= 60 and c["oppRank"] >= 21:
-                    out.append({**c, "game_id": gid, "oppTeam": d})
+                if c and c["gap"] >= 2.0:
+                    out.append({**c, "game_id": gid, "oppTeam": d, "score": c["gap"] + c["pct"] / 50})
         out.sort(key=lambda x: -x["score"])
         res, seen = [], set()
         for c in out:
-            if c["team"] not in seen:
-                seen.add(c["team"])
+            if c["game_id"] not in seen:
+                seen.add(c["game_id"])
                 res.append(c)
         return res[:5]
 
@@ -315,7 +399,10 @@ class Builder:
             ]
             d3 = t["d_three_rate"].rank(ascending=False, method="min")[tm]
             drim = t["d_rim_rate"].rank(ascending=False, method="min")[tm]
+            dq, dqr = self.sq.at[tm, "dq"], self.sq.at[tm, "dq_rank"]
             def_chips = [
+                chip("shot_quality", word(dqr, "Allows tough shots", "Allows good looks", "Average shot quality allowed"),
+                     f"Opponent shot mix worth {dq:.3f} pts/shot at league rates · {ordinal(dqr)} best"),
                 chip("d_three_rate", word(d3, "Gives up threes", "Runs teams off the line", "Average 3s allowed"),
                      f"Opponents take {t.at[tm, 'd_three_rate'] * 100:.0f}% of shots from 3 · {ordinal(d3)} most"),
                 chip("d_rim_rate", word(drim, "Leaky at the rim", "Protects the rim", "Average rim volume allowed"),
@@ -346,7 +433,7 @@ class Builder:
                                "zones": self.zone_cells(tm, "d"), "adjRank": a["def_rank"][tm], "last10Rank": self.r10.at[tm, "drtg"]},
                    "trend": {"title": "Net rating, 5-game rolling average", "sub": "Point margin per 100 possessions. Above 0 = outscoring opponents.",
                              "points": trend, "league": 0, "unit": "rtg", "invert": False},
-                   "upcoming": nxt, "results": [s for s in sched if s["result"]][::-1]}
+                   "out": self.outs.get(tm, []), "upcoming": nxt, "results": [s for s in sched if s["result"]][::-1]}
             write(self.out, f"team/{tm}.json", obj)
             rows.append({"team": tm, "name": self.names[tm], "record": self.records.get(tm),
                          "offAdj": a["off"][tm] - lg, "defAdj": a["def"][tm] - lg, "net": t.at[tm, "net"], "adjNet": a["net"][tm],
@@ -382,7 +469,14 @@ class Builder:
             for m in P.POS_METRICS[r["pos"]]:
                 p = r.get(f"pct_{m}")
                 pol = BY_ID[m].polarity
-                pct.append({"id": m, "label": BY_ID[m].label, "val": nfmt(m, r[m]), "pct": None if pd.isna(p) else p,
+                val = nfmt(m, r[m])
+                if m == "fg3":
+                    val += f" on {int(r['fg3a'])}"
+                elif m == "ft":
+                    val += f" on {int(r['fta'])}"
+                elif m == "rim_fg" and not pd.isna(r["rim_n"]):
+                    val += f" on {int(r['rim_n'])}"
+                pct.append({"id": m, "label": BY_ID[m].label, "val": val, "pct": None if pd.isna(p) else p,
                             "polarity": pol, "tier": pct_tier(p, pol)})
             change = P.recent_change(g)
             for c in change:
@@ -407,7 +501,9 @@ class Builder:
             zones = [{"zone": z, "label": lab, "n": int(zp.at[z, "n"]) if z in zp.index else 0,
                       "share": (zp.at[z, "n"] / ztot) if z in zp.index and ztot else 0,
                       "fg": (zp.at[z, "m"] / zp.at[z, "n"]) if z in zp.index and zp.at[z, "n"] else None,
-                      "lgFg": float(self.lz.at[z, "mean"]), "lgShare": float(self.lz.at[z, "share"])} for z, lab in M.ZONES]
+                      "pps": (zp.at[z, "p"] / zp.at[z, "n"]) if z in zp.index and zp.at[z, "n"] else None,
+                      "lgFg": float(self.lz.at[z, "mean"]), "lgShare": float(self.lz.at[z, "share"]),
+                      "lgPps": round(float(self.lz.at[z, "pps"]), 4)} for z, lab in M.ZONES]
             nx = None
             if tm in nxt:
                 opp, home, gid, date = nxt[tm]
@@ -416,18 +512,23 @@ class Builder:
                 if mz:
                     dz = self.z[(self.z["team"] == opp) & (self.z["zone"] == mz[0])]
                     if len(dz):
-                        rows.append({"label": f"{opp} FG% allowed {ZONE_TXT[mz[0]]} (his top zone, {mz[1] * 100:.0f}% of shots)",
-                                     "rank": dz["d_rank"].iloc[0], "val": f"{dz['d_fg'].iloc[0] * 100:.1f}%"})
+                        rows.append({"label": f"{opp} pts/shot allowed {ZONE_TXT[mz[0]]} (his top zone, {mz[1] * 100:.0f}% of shots)",
+                                     "rank": dz["d_rank"].iloc[0], "val": f"{dz['d_pps'].iloc[0]:.2f}"})
+                        dsr = dz["d_share_rank"].iloc[0]
+                        rows.append({"label": f"{opp} share of opponent shots allowed {ZONE_TXT[mz[0]]}",
+                                     "rank": dsr, "val": f"{dz['d_share'].iloc[0] * 100:.0f}%", "tier": tier(dsr), "rankTxt": f"{ordinal(dsr)} most"})
                 rows.append({"label": f"{opp} pace", "rank": self.pace_rank[opp], "val": f"{self.pace[opp]:.1f}", "style": True})
                 for x in rows:
-                    x["tier"] = "role" if x.get("style") else opp_tier(x["rank"])
-                    x["rankTxt"] = ordinal(x["rank"])
+                    x.setdefault("tier", "role" if x.get("style") else opp_tier(x["rank"]))
+                    x.setdefault("rankTxt", ordinal(x["rank"]))
                 nx = {"opp": opp, "home": home, "game_id": gid, "date": date, "rest": self.rest_txt(tm, gid), "rows": rows}
             obj = {"id": pid, "name": r["name"], "pos": r["pos"], "team": tm, "teamName": self.names.get(tm), "games": int(r["games"]),
                    "qualified": bool(r["qualified"]), "nQualified": r.get("n_qualified"), "minSample": f"{P.MIN_MINUTES} minutes and {P.MIN_GAMES} games",
                    "seriesMetrics": [{"id": m, "label": BY_ID[m].label, "unit": BY_ID[m].unit, "polarity": BY_ID[m].polarity} for m in P.SERIES_METRICS],
                    "weeks": games, "season": {m: r[m] for m in P.SERIES_METRICS}, "teamGames": len(team_games.get(tm, [])),
-                   "percentiles": pct, "change": change, "log": log, "zones": zones, "next": nx, "through": self.through}
+                   "percentiles": pct, "change": change, "missed": self.missed.get(pid, 0),
+                   "recentMin": float(g.tail(5)["minutes"].mean()) if len(g) else None,
+                   "attempts": {"fg3": int(r["fg3a"]), "ft": int(r["fta"]), "rim_fg": int(r["rim_n"]) if not pd.isna(r["rim_n"]) else 0}, "log": log, "zones": zones, "next": nx, "through": self.through}
             write(self.out, f"player/{pid}.json", obj)
             index.append({"id": pid, "name": r["name"], "pos": r["pos"], "team": tm, "vol": float(r["minutes"])})
             if r["qualified"]:
@@ -443,7 +544,24 @@ class Builder:
         index.sort(key=lambda x: -x["vol"])
         return index
 
+    def bench(self) -> dict:
+        """League benchmarks computed from this season: team averages and the qualified-player median."""
+        b = {}
+        lg = M.ratios(self.box.assign())
+        for m in ["ortg", "efg", "tov", "orb", "ftr", "three_rate", "rim_rate", "mid_rate", "ast_rate"]:
+            b[m] = f"League average this season: {nfmt(m, lg[m])}."
+        b["drtg"] = b["ortg"]
+        b["pace"] = f"League average this season: {self.pace.mean():.1f}."
+        q = self.ps[self.ps["qualified"]]
+        for m in ["usg", "ts", "fg3", "ft", "ast_pct", "tov_pct", "orb_pct", "drb_pct", "stl_pct", "blk_pct", "rim_fg", "fg3a36", "mpg"]:
+            if m in q:
+                b[m] = f"Median qualified player this season: {nfmt(m, q[m].median())}."
+        return b
+
     def run(self):
+        import shutil
+        for sub in ("day", "game", "player", "team"):  # drop views from earlier builds (past days, traded players)
+            shutil.rmtree(self.out / sub, ignore_errors=True)
         self.layers()
         days = self.build_days()
         self.build_teams()
@@ -452,7 +570,8 @@ class Builder:
         write(self.out, "meta.json", {
             "league": "nba", "season": f"{self.season - 1}–{str(self.season)[2:]}", "through": self.through, "today": str(self.today),
             "days": days, "generatedAt": datetime.now(timezone.utc).isoformat(timespec="minutes"),
-            "metrics": as_json(), "teams": self.names, "short": self.short, "records": self.records, "nTeams": N,
+            "metrics": as_json(self.bench()), "hca": round(self.hca, 1), "ratingSd": round(self.sd, 1),
+            "garbage": "4th quarter or OT: margin 25+ with 9+ min left, 20+ with 6–9, 15+ with 3–6, 10+ under 3. Sticky once reached.", "teams": self.names, "short": self.short, "records": self.records, "nTeams": N,
             "games": int(self.box["game_id"].nunique()),
         })
         return self

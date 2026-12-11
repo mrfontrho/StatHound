@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { LineTrend } from '../charts'
-import { Court } from '../court'
+import { ZoneBars } from '../court'
 import { fmt, href, oppTierN, ordinal, rankTierN, useData, useFollow } from '../lib'
 import { ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
 import { dayLabel } from './Home'
@@ -146,10 +146,23 @@ export default function NbaTeamPage({ abbr }: { abbr: string }) {
         <section className="card">
           <div className="card-head"><h2>{isOff ? `Where ${data.team} shoots` : `Where opponents shoot on ${data.team}`}</h2><InfoButton topic="nba-court" /></div>
           <p className="cap">{isOff
-            ? `Big number = share of ${data.team}'s shots. Color = ${data.team}'s FG% rank in that zone (blue = among the best).`
-            : `Big number = share of opponents' shots. Color = FG% ${data.team} allows there, ranked (orange = gives up a lot).`}</p>
-          <Court zones={u.zones} mode="rank" shareLabel={isOff ? 'Shot share' : 'Opp. share'} fgLabel={isOff ? 'FG%' : 'FG% allowed'} />
+            ? `Bars: share of ${data.team}'s shots. Number and color: ${data.team}'s points per shot there vs league (blue = better), with its rank.`
+            : `Bars: share of opponents' shots against ${data.team}. Number and color: points per shot allowed vs league (blue = stingy), heavily shrunk because zone defense is noisy. The shot mix allowed is the steadier signal.`}</p>
+          <ZoneBars zones={u.zones} goodWhen={isOff ? 'high' : 'low'} who={data.team} shareLabel={isOff ? 'Shot share' : 'Opp. share'} ppsLabel={isOff ? 'Pts/shot' : 'Allowed'} showRank nTeams={N} />
         </section>
+
+        {data.out.length > 0 && (
+          <section className="card">
+            <h2>Recently out</h2>
+            <p className="cap">Regulars (15+ min/game) missing from {data.team}'s most recent box scores. Not an injury report.</p>
+            {data.out.map((p) => (
+              <a key={p.id} className="list-link" href={href('nba', 'player', p.id)}>
+                <div className="grow"><div style={{ fontWeight: 600, fontSize: 14 }}>{p.name}</div><div className="small">{p.txt}</div></div>
+                <span className="chev">›</span>
+              </a>
+            ))}
+          </section>
+        )}
 
         {data.upcoming.length > 0 && (
           <section className="card">
