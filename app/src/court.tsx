@@ -72,3 +72,72 @@ export function ZoneBars({ zones, goodWhen, shareLabel, ppsLabel, who, showRank 
     </div>
   )
 }
+
+/** Half court in ESPN feet: x 0–50 across, y = feet from the baseline (rim at 5.25). */
+function CourtLines() {
+  const s = { fill: 'none', stroke: 'var(--line2)', strokeWidth: 0.3 }
+  return (
+    <g {...s}>
+      <rect x="0" y="0" width="50" height="47" />
+      <rect x="17" y="0" width="16" height="19" />
+      <circle cx="25" cy="19" r="6" />
+      <line x1="22" x2="28" y1="4" y2="4" />
+      <circle cx="25" cy="5.25" r="0.75" />
+      <path d="M21 5.25 A4 4 0 0 0 29 5.25" />
+      <path d="M3 0 L3 14.2 A23.75 23.75 0 0 0 47 14.2 L47 0" />
+      <path d="M19 47 A6 6 0 0 1 31 47" />
+    </g>
+  )
+}
+
+type ShotRange = '10' | '20' | 'all'
+const SHOT_PARTS: [string, string, (p: number) => boolean][] = [
+  ['G', 'Game', () => true], ['1H', '1st half', (p) => p <= 2], ['2H', '2nd half', (p) => p >= 3],
+  ['Q1', 'Q1', (p) => p === 1], ['Q2', 'Q2', (p) => p === 2], ['Q3', 'Q3', (p) => p === 3], ['Q4', 'Q4', (p) => p === 4],
+]
+
+/** Every field-goal attempt on a half court: blue dot = made, orange × = missed (shape differs, not only color).
+ *  shots: [gameIndex, x, y (feet out from the rim), made, is3, period]; nGames = games in the season list. */
+export function ShotChart({ shots, nGames, who }: { shots: number[][]; nGames: number; who: string }) {
+  const [range, setRange] = useState<ShotRange>('10')
+  const [part, setPart] = useState('G')
+  const [kind, setKind] = useState<'all' | '2' | '3'>('all')
+  const first = range === 'all' ? 0 : Math.max(0, nGames - Number(range))
+  const keep = (SHOT_PARTS.find((x) => x[0] === part) ?? SHOT_PARTS[0])[2]
+  const sel = shots.filter((s) => s[0] >= first && keep(s[5]) && (kind === 'all' || (kind === '3' ? s[4] === 1 : s[4] === 0)))
+  const made = sel.filter((s) => s[3] === 1).length
+  const t3 = sel.filter((s) => s[4] === 1), m3 = t3.filter((s) => s[3] === 1).length
+  const pct = (m: number, a: number) => (a ? `${Math.round((m / a) * 100)}%` : '—')
+  const r = sel.length > 400 ? 0.45 : 0.6
+  return (
+    <div>
+      <div className="seg-row">
+        <select aria-label="Games" value={range} onChange={(e) => setRange(e.target.value as ShotRange)}>
+          <option value="10">Last 10</option><option value="20">Last 20</option><option value="all">Season</option>
+        </select>
+        <select aria-label="Part of game" value={part} onChange={(e) => setPart(e.target.value)}>
+          {SHOT_PARTS.map(([k, l]) => <option key={k} value={k}>{k === 'G' ? 'Full game' : l}</option>)}
+        </select>
+        <select aria-label="Shot type" value={kind} onChange={(e) => setKind(e.target.value as 'all' | '2' | '3')}>
+          <option value="all">All shots</option><option value="2">2s only</option><option value="3">3s only</option>
+        </select>
+      </div>
+      <p className="take" style={{ fontSize: 15, margin: '8px 0 6px' }}>
+        <b className="num">{made}</b>/{sel.length} FG ({pct(made, sel.length)}){kind !== '2' && <> · <b className="num">{m3}</b>/{t3.length} 3P ({pct(m3, t3.length)})</>}
+      </p>
+      <svg className="shotcourt" viewBox="-1 -1 52 44" role="img" aria-label={`Shot chart for ${who}: ${made} of ${sel.length} made`}>
+        <rect x="-1" y="-1" width="52" height="44" fill="var(--inset)" />
+        <CourtLines />
+        {sel.map((s, i) => {
+          // integer-foot coordinates stack up: spread repeats a little, deterministically
+          const jx = (((i * 37) % 9) - 4) * 0.09, jy = (((i * 53) % 9) - 4) * 0.09
+          const x = Math.min(49.6, Math.max(0.4, s[1] + jx)), y = Math.min(42.5, s[2] + 5.25 + jy)
+          return s[3] === 1
+            ? <circle key={i} cx={x} cy={y} r={r} fill="var(--good)" fillOpacity="0.85" stroke="var(--card)" strokeWidth="0.12" />
+            : <path key={i} d={`M${x - r} ${y - r} L${x + r} ${y + r} M${x - r} ${y + r} L${x + r} ${y - r}`} stroke="var(--bad)" strokeWidth="0.32" strokeOpacity="0.8" />
+        })}
+      </svg>
+      <div className="note" style={{ marginTop: 6 }}><span style={{ color: 'var(--good)' }}>●</span> made · <span style={{ color: 'var(--bad)' }}>×</span> missed · rim at top · long heaves pinned to the bottom edge</div>
+    </div>
+  )
+}

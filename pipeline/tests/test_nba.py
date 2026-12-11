@@ -78,12 +78,29 @@ def test_player_box_scores():
         box = p["box"]
         assert len(box) == p["games"], f
         assert [b[0] for b in box] == sorted(b[0] for b in box)
-        assert all(len(b) == 16 and min(b[3:]) >= 0 for b in box)
+        assert all(len(b) == 18 and min(b[3:]) >= 0 for b in box)
         assert all(b[7] <= b[8] and b[9] <= b[10] and b[11] <= b[12] for b in box)  # makes never exceed attempts
 
 
+def test_player_quarters_and_shots():
+    """Quarter lines add up to the box score and shots sit on the court, one file per player."""
+    checked = 0
+    for f in glob.glob(str(DATA / "player/*.json"))[:40]:
+        p = json.loads(Path(f).read_text())
+        more = json.loads((DATA / "player" / "more" / Path(f).name).read_text())
+        assert len(more["q"]) == len(p["box"])
+        for b, q in zip(p["box"], more["q"]):
+            if q is None:
+                continue
+            tot = [sum(x) for x in zip(*q)]
+            assert len(q) >= 4 and abs(tot[0] - b[3]) <= 3  # minutes from substitutions
+            checked += tot[1] == b[4]  # points
+        assert all(0 <= s[0] < len(p["box"]) and 0 <= s[1] <= 50 and -5 <= s[2] <= 47 for s in more["shots"])
+    assert checked > 0
+
+
 def test_size_budgets():
-    for pat, kb in (("game/*.json", 40), ("team/*.json", 30), ("player/*.json", 25), ("day/*.json", 40)):
+    for pat, kb in (("game/*.json", 40), ("team/*.json", 30), ("player/*.json", 25), ("player/more/*.json", 60), ("day/*.json", 40)):
         for f in glob.glob(str(DATA / pat)):
             assert Path(f).stat().st_size < kb * 1024, f
 

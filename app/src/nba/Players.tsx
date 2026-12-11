@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { ChangeTiles, PctBar, WeekBars } from '../charts'
-import { ZoneBars } from '../court'
+import { ChangeTiles, PctBar } from '../charts'
+import { ShotChart, ZoneBars } from '../court'
 import { fmt, href, ordinal, useData, useFollow } from '../lib'
 import type { PlayerTable, SearchIndex } from '../types'
-import { ChipRow, ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
-import { ComboCard } from './Combos'
+import { ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
+import { ComboCard, type PlayerMore } from './Combos'
 import { dayLabel } from './Home'
 import type { NbaPlayer } from './types'
 
@@ -71,14 +71,10 @@ export function NbaPlayersList() {
 
 export default function NbaPlayerPage({ id }: { id: string }) {
   const { data, error } = useData<NbaPlayer>(`nba/player/${id}.json`)
-  const [metric, setMetric] = useState<string | null>(null)
-  const [picked, setPicked] = useState<number | null>(null)
+  const { data: more } = useData<PlayerMore>(`nba/player/more/${id}.json`)
   const { follow, toggle } = useFollow()
   if (error) return <><Header title="Player" /><main><ErrorBox msg={error} /></main></>
   if (!data) return <><Header title="Player" /><main><Loading /></main></>
-  const m = data.seriesMetrics.find((x) => x.id === metric) ?? data.seriesMetrics[0]
-  const points = data.weeks.map((w) => ({ week: Number(w.week), v: (w[m.id] as number | null) ?? null, opp: String(w.opp ?? '') }))
-  const pw = picked != null ? data.weeks.find((w) => Number(w.week) === picked) : null
   const key = 'nba:' + data.id
   const followed = follow.players.includes(key)
   const last = data.name.split(' ').slice(-1)[0]
@@ -109,7 +105,9 @@ export default function NbaPlayerPage({ id }: { id: string }) {
         </section>
 
         <section className="card">
-          <div className="card-head"><h2>Shot profile</h2><InfoButton topic="nba-court" /></div>
+          <div className="card-head"><h2>Shot chart</h2><InfoButton topic="nba-court" /></div>
+          {more ? <ShotChart shots={more.shots} nGames={data.box?.length ?? data.games} who={data.name} /> : <div className="skeleton" style={{ height: 300 }} />}
+          <h3 style={{ fontSize: 15, margin: '16px 0 2px' }}>By zone, season</h3>
           <p className="cap">Length = his shot share · color = his pts/shot vs league</p>
           <ZoneBars zones={data.zones} goodWhen="high" who="him" shareLabel="His shot share" ppsLabel="Pts/shot" />
         </section>
@@ -133,14 +131,8 @@ export default function NbaPlayerPage({ id }: { id: string }) {
           <ChangeTiles change={data.change} games={data.weeks} n={5} />
         </section>
 
-        {data.box && <ComboCard box={data.box} />}
+        {data.box && <ComboCard box={data.box} id={data.id} />}
 
-        <section className="card">
-          <div className="card-head"><h2>Game by game</h2><InfoButton topic="trend" /></div>
-          <ChipRow label="Metric" value={m.id} onChange={setMetric} options={data.seriesMetrics.map((s) => [s.id, s.label])} />
-          <WeekBars points={points} throughWeek={data.teamGames} unit={m.unit === 'min' ? 'num' : m.unit} season={data.season[m.id] ?? null} onPick={(w) => setPicked(picked === w ? null : w)} picked={picked} />
-          {pw && <div className="small" style={{ marginTop: 6 }}>Team game {picked} vs {String(pw.opp)}: <b>{fmt(m.unit === 'min' ? 'num' : m.unit, pw[m.id] as number | null)}</b> {m.label.toLowerCase()}</div>}
-        </section>
 
         <section className="card" style={{ overflowX: 'auto' }}>
           <h2>Recent games</h2>

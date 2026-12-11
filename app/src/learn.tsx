@@ -140,7 +140,9 @@ Object.assign(BODY, {
   ),
   'nba-combos': (
     <ul className="explain">
-      <li><span className="dot" /><span>Pick any box-score stat (points, rebounds, assists, threes, steals, blocks, turnovers, minutes, makes and attempts) or a combo.</span></li>
+      <li><span className="dot" /><span>Pick any box-score stat (points, rebounds, assists, threes, steals, blocks, turnovers, minutes, makes and attempts), a combo, or a rate (TS%, FG%, 3P%, FT%, usage, per-36).</span></li>
+      <li><span className="dot" /><span><b>Part</b> narrows everything to a half or a quarter, built from the play-by-play (minutes from substitutions). The 2nd half includes overtime; Q4 does not. Usage is whole-game only.</span></li>
+      <li><span className="dot" /><span>Rates are <b>totals over the games</b> (e.g. all his makes ÷ all his attempts), not an average of game percentages, so one 1-for-1 night can't swing them.</span></li>
       <li><span className="dot" /><span><b>PRA</b> = points + rebounds + assists in a game. <b>PR</b> = points + rebounds, <b>PA</b> = points + assists, <b>RA</b> = rebounds + assists, <b>STL+BLK</b> = steals + blocks.</span></li>
       <li><span className="dot" /><span>Season, last 10 and last 5 are per-game averages over every game he played. <b>Total</b> adds them all up.</span></li>
       <li><span className="dot" /><span>Pick a number with − and + (it starts at his season average, rounded to a half so there are no ties). <b>Filled bars reached it</b>, outlined bars fell short, and the count shows how often that happened. It's a record of past games, not a forecast.</span></li>
@@ -149,6 +151,7 @@ Object.assign(BODY, {
   ),
   'nba-court': (
     <ul className="explain">
+      <li><span className="dot" /><span><b>Shot chart</b>: every field-goal attempt where it was taken, rim at the top. <b>Blue dots are makes, orange × are misses.</b> Filter by games, half or quarter, and 2s or 3s. Locations are recorded to the nearest foot, so repeated spots are spread slightly.</span></li>
       <li><span className="dot" /><span>Shots fall into five zones: <b>at the rim</b> (within 4 ft), <b>short mid-range</b> (5–13 ft), <b>long mid-range</b> (14 ft to the arc), <b>corner 3</b> and <b>above-break 3</b>.</span></li>
       <li><span className="dot" /><span><b>Bar length</b> = how often the team or player shoots from that zone. The thin tick is the league's share, so you can see what's unusual.</span></li>
       <li><span className="dot" /><span><b>Number and color</b> = <b>points per shot</b> there vs league (a made 3 is worth 3). Blue = better for whoever the chart is about; grey = within ±0.03 of league.</span></li>

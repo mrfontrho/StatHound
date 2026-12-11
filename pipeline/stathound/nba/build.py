@@ -14,6 +14,7 @@ import pandas as pd
 
 from ..util import clean, ordinal, signed
 from . import metrics as M
+from . import splits as S
 from . import players as P
 from .ingest import fetch
 from .registry import BY_ID, as_json
@@ -452,6 +453,7 @@ class Builder:
 
     def build_players(self) -> list[dict]:
         index, table = [], {}
+        qlines, shotlocs = S.quarter_lines(self.pbp), S.shot_locations(self.pbp)
         team_games = {tm: list(self.box[self.box["team_a"] == tm].sort_values("date")["game_id"]) for tm in self.t.index}
         nxt = {}
         up = self.sched[(self.sched["status_type_completed"] != True) & (pd.to_datetime(self.sched["game_date"]).dt.date >= self.today)].sort_values("start_date")  # noqa: E712
@@ -492,12 +494,23 @@ class Builder:
                 mult = 100 if BY_ID[m].unit == "pct" else 1
                 unit = " pts" if BY_ID[m].unit == "pct" else ""
                 c["delta"] = f"{signed(c['diff'] * mult, 1)}{unit}" + (f" ± {2 * c['se'] * mult:.1f}" if not pd.isna(c["se"]) else "")
-            # every game, oldest first, compact, for the Stat lines card (singles and combos like PRA):
-            # [date, opp, home, min, pts, reb, ast, 3pm, 3pa, fgm, fga, ftm, fta, stl, blk, tov]
+            # every game, oldest first, compact, for the Stat lines card (singles, combos like PRA, and rates):
+            # [date, opp, home, min, pts, reb, ast, 3pm, 3pa, fgm, fga, ftm, fta, stl, blk, tov, usg_num, usg_den]
+            # usage = sum(usg_num) / sum(usg_den), ratio-of-sums like the season figure
             bc = ["minutes", "points", "rebounds", "assists", "three_point_field_goals_made", "three_point_field_goals_attempted",
                   "field_goals_made", "field_goals_attempted", "free_throws_made", "free_throws_attempted", "steals", "blocks", "turnovers"]
-            box = [[str(row["game_date"]), row["opponent_team_abbreviation"], int(row["home_away"] == "home"),
-                    *[0 if pd.isna(row[c]) else int(row[c]) for c in bc]] for _, row in g.iterrows()]
+            box = []
+            for _, row in g.iterrows():
+                used = row["field_goals_attempted"] + 0.44 * row["free_throws_attempted"] + row["turnovers"]
+                tm_used = row["t_fga"] + 0.44 * row["t_fta"] + row["t_tov"]
+                un, ud = used * row["t_min"] / 5, row["minutes"] * tm_used
+                box.append([str(row["game_date"]), row["opponent_team_abbreviation"], int(row["home_away"] == "home"),
+                            *[0 if pd.isna(row[c]) else int(row[c]) for c in bc],
+                            0 if pd.isna(un) else round(float(un), 1), 0 if pd.isna(ud) else round(float(ud), 1)])
+            # quarter lines and shot locations go in a second file, loaded only on the player page
+            gids = [str(x) for x in g["game_id"]]
+            shots = [[gi, *sh] for gi, gid in enumerate(gids) for sh in shotlocs.get((pid, gid), [])]
+            write(self.out, f"player/more/{pid}.json", {"q": [qlines.get((pid, gid)) for gid in gids], "shots": shots})
             log = []
             for _, row in g.iloc[::-1].head(15).iterrows():
                 opp = row["opponent_team_abbreviation"]
