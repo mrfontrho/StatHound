@@ -5,6 +5,7 @@ on:
     branches: [claude/fervent-babbage-tsel9g, main]
   schedule:
     - cron: '17 10 * * *'   # daily, after nflverse's overnight refresh
+    - cron: '47 13 * * *'   # again after sportsdataverse's NBA box scores land (about 12:30 UTC)
   workflow_dispatch:
 
 permissions:
