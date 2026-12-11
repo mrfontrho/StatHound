@@ -127,8 +127,32 @@ export function TabBar() {
   )
 }
 
-export function Rank({ r, tier, small = false, children }: { r?: number | null; tier: string; small?: boolean; children?: ReactNode }) {
-  return <span className={`rk ${tier}${small ? ' sm' : ''}`}>{children ?? (r == null ? '—' : ordinalShort(r))}</span>
+/** Rank chip. Filled only at the extremes (within 5 of either end, or `strong`); otherwise tinted text, and
+ *  neutral ranks are plain muted text. Pass `n` (teams in the league) when it isn't 32/30 from the route. */
+export function Rank({ r, tier, small = false, strong, n, children }: { r?: number | null; tier: string; small?: boolean; strong?: boolean; n?: number; children?: ReactNode }) {
+  const league = useLeague()
+  const N = n ?? (league === 'nba' ? 30 : 32)
+  const ext = strong ?? (r != null ? r <= 5 || r > N - 5 : children != null)
+  const cls = `rk ${tier}${small ? ' sm' : ''}${ext && (tier === 'good' || tier === 'bad') ? ' strong' : ''}`
+  return <span className={cls}>{children ?? (r == null ? '—' : ordinalShort(r))}</span>
+}
+
+/** The screen's headline: one sentence plus up to four KPI tiles and optional fact bullets. */
+export function Takeaway({ text, kpis, facts, tone, info, children }: {
+  text: ReactNode; kpis?: { k: string; v: ReactNode; m?: ReactNode; tone?: string }[]; facts?: string[]; tone?: string; info?: string; children?: ReactNode
+}) {
+  return (
+    <section className={`card hero${tone ? ' ' + tone : ''}`}>
+      <div className="card-head"><p className="take">{text}</p>{info && <InfoButton topic={info} />}</div>
+      {kpis && kpis.length > 0 && (
+        <div className="kpis">
+          {kpis.map((x) => <div key={x.k} className="kpi"><div className="k">{x.k}</div><div className={`v ${x.tone ?? ''}`}>{x.v}</div>{x.m && <div className="m">{x.m}</div>}</div>)}
+        </div>
+      )}
+      {facts && facts.length > 0 && <ul className="facts">{facts.map((f) => <li key={f}>{f}</li>)}</ul>}
+      {children}
+    </section>
+  )
 }
 function ordinalShort(n: number) {
   const i = Math.round(n), t = i % 100

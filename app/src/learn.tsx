@@ -25,9 +25,10 @@ const BODY: Record<string, ReactNode> = {
   colors: (
     <>
       <ul className="explain">
-        <li><span className="rk good sm">4th</span><span><b>Blue = good news for the team or player on screen.</b> Their own unit ranks 1st–10th or percentile 60+, <b>or an opponent unit ranks 23rd–32nd</b> (a soft spot).</span></li>
-        <li><span className="rk bad sm">27th</span><span><b>Orange = bad news for them.</b> Their own unit ranks 23rd–32nd or percentile 40 and below, or an opponent unit ranks 1st–10th.</span></li>
+        <li><span className="rk good strong sm">4th</span><span><b>Blue = good news for the team or player on screen.</b> Their own unit ranks 1st–10th or percentile 60+, <b>or an opponent unit ranks 23rd–32nd</b> (a soft spot).</span></li>
+        <li><span className="rk bad strong sm">30th</span><span><b>Orange = bad news for them.</b> Their own unit ranks 23rd–32nd or percentile 40 and below, or an opponent unit ranks 1st–10th.</span></li>
         <li><span className="rk mid sm">15th</span><span><b>Grey = middle of the pack</b>, or a <b>role</b> stat (how much a player is used), where more isn't automatically better.</span></li>
+        <li><span className="rk good sm">8th</span><span><b>Filled chip = an extreme</b> (within 5 of either end). Plain colored text = the rest of the top or bottom third. Tables color only the top and bottom 5, so the outliers stand out.</span></li>
         <li><span className="rk sm" style={{ background: 'linear-gradient(90deg, var(--run), var(--pass))', color: '#fff' }}>style</span><span><b>Teal ↔ violet = style</b> (run ↔ pass). Neither is good or bad on its own.</span></li>
       </ul>
       <p className="note">So a 32nd-ranked defense is orange on its own team page and blue next to the offense about to face it: same fact, seen from each side. Teams get <b>ranks</b> out of 32 (1st = best for that side; for a defense, allowing the least). Players get <b>percentiles</b> against qualified players at their position. Garbage time (win probability below 10% or above 90%) is excluded from team stats.</p>
@@ -57,12 +58,12 @@ const BODY: Record<string, ReactNode> = {
   matchup: (
     <>
       <div className="pair" style={{ background: 'var(--inset)', borderRadius: 12, padding: '10px 12px' }}>
-        <div className="pv"><span className="rk good">4th</span><span className="num">+0.18</span></div>
-        <div><div className="lbl">Pass EPA / dropback</div><div className="bar"><span className="mid" /><span className="fill" style={{ left: '13%', width: '37%', background: 'var(--good)' }} /></div></div>
-        <div className="pv"><span className="rk good">27th</span><span className="num">+0.15</span></div>
+        <div className="lbl">Pass EPA / dropback<span className="num">+0.18 v +0.15</span></div>
+        <div className="bar"><span className="mid" /><span className="fill" style={{ left: '13%', width: '37%', background: 'var(--good)' }} /></div>
+        <div className="rr num"><span style={{ color: 'var(--good)' }}>4</span><span className="vs">v</span><span style={{ color: 'var(--good)' }}>27</span></div>
       </div>
       <ul className="explain">
-        <li><span className="dot" /><span><b>Left:</b> the offense's rank and value. <b>Right:</b> the defense's rank and the value it allows. Out of 32; 1st is best for that unit.</span></li>
+        <li><span className="dot" /><span><b>Under the label:</b> the offense's value v the value the defense allows. <b>Right:</b> offense rank v defense rank, out of 32 (1st = best for that unit). Only the side that creates the edge is colored.</span></li>
         <li><span className="dot" /><span><b>Colors are from the offense's point of view.</b> A 27th-ranked defense is blue here because it's good news for the offense.</span></li>
         <li><span className="dot" /><span><b>The bar leans toward the side with the edge</b>: blue when the offense has it, orange when the defense does, grey when it's close. Check the values too: teams bunch together, so a few ranks can be a tiny gap.</span></li>
         <li><span className="dot" /><span><b>Schedule-adjusted</b> ranks (marked "adj.") correct for how good each unit's past opponents were. On by default from Week 6.</span></li>
@@ -76,8 +77,8 @@ const BODY: Record<string, ReactNode> = {
       <li><span className="dot" /><span>Each cell is an area of the field: <b>depth</b> (rows; top = deep) × <b>direction</b> (left, middle, right).</span></li>
       <li><span className="dot" /><span>The big number is a <b>rank among 32 teams in that one area</b> (1st = best), based on EPA per attempt. For a defense, <b>orange = gives up a lot there; blue = shuts it down</b>. For an offense, blue = one of the best at attacking that area.</span></li>
       <li><span className="dot" /><span>Ranks are within each area, because some areas are naturally harder: screens behind the line lose EPA for almost everyone, so a −0.10 there can still rank poorly. Tap a cell for the raw EPA and sample size.</span></li>
-      <li><span className="dot" /><span>The small % shows <b>how often the offense throws or runs there</b>. Orange cells with a high share are where a strength meets a weakness.</span></li>
-      <li><span className="dot" /><span>Small samples are pulled toward the league average and drawn fainter. <b>Hatched cells have fewer than 15 plays</b> (20 on the pass-rate grid) and get no color: too few to read.</span></li>
+      <li><span className="dot" /><span>The thin bar along the bottom of a cell shows <b>how often the offense throws or runs there</b> (full width = a quarter of its attempts or more). A long bar in a blue cell is where a strength meets a weakness.</span></li>
+      <li><span className="dot" /><span>Small samples are pulled toward the league average and drawn fainter. <b>Hatched cells (shown as —) have fewer than 15 plays</b> (20 on the pass-rate grid) and get no color: too few to read.</span></li>
       <li><span className="dot" /><span>On matchup screens, colors follow the offense's point of view: <b>blue = a soft spot</b> in the defense.</span></li>
     </ul>
   ),
@@ -125,7 +126,7 @@ Object.assign(BODY, {
       <li><span className="dot" /><span>Net +5 is a strong team and +10 is elite. In the standings, about 3 points of net rating is worth roughly 8 wins over a full season.</span></li>
       <li><span className="dot" /><span><b>Schedule-adjusted</b> ratings account for who each team has played: a +6 against tough opponents counts more than +6 against weak ones.</span></li>
       <li><span className="dot" /><span><b>Garbage time</b> is excluded from team stats, because blowout minutes with bench players distort team strength. It starts in the 4th quarter or OT when the margin reaches 25+ with 9+ minutes left, 20+ with 6–9, 15+ with 3–6, or 10+ under 3, and stays on for the rest of the game. Player stats use all minutes.</span></li>
-      <li><span className="dot" /><span><b>Expected offense</b> on a game = the offense's schedule-adjusted rating vs league + the defense's + home court (measured from this season's games). The <b>± band</b> is two standard errors: single games swing about 13 pts/100, so with 20–25 games played most edges are within noise. Treat it as a ranking, not a forecast.</span></li>
+      <li><span className="dot" /><span><b>Expected offense</b> on a game = the offense's schedule-adjusted rating vs league + the defense's + home court (measured from this season's games). The <b>band</b> around the dot is ± two standard errors: single games swing about 13 pts/100, so with 20–25 games played most edges are within noise. Treat it as a ranking, not a forecast.</span></li>
     </ul>
   ),
   'nba-factors': (
@@ -143,7 +144,7 @@ Object.assign(BODY, {
       <li><span className="dot" /><span><b>Number and color</b> = <b>points per shot</b> there vs league (a made 3 is worth 3). Blue = better for whoever the chart is about; grey = within ±0.03 of league.</span></li>
       <li><span className="dot" /><span>A defense's points per shot allowed in a zone is mostly luck over a few hundred shots, so it's pulled strongly toward league (300 shots of league average added for 2s, 750 for 3s). The <b>shot mix a defense allows</b> is steadier, which is what "shot quality allowed" measures.</span></li>
       <li><span className="dot" /><span><b>Soft-zone gap</b> (featured players) = the opponent's shrunk points per shot allowed minus league, weighted by the player's own shot mix, in points per 100 of his shots.</span></li>
-      <li><span className="dot" /><span>Dashed bars have fewer than 15 shots. Tap a row for FG%, counts and rank.</span></li>
+      <li><span className="dot" /><span>The thin tick on each bar is the league's share for that zone. Dashed bars have fewer than 15 shots. Tap a row for FG%, counts and rank.</span></li>
     </ul>
   ),
   'nba-usage': (

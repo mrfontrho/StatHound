@@ -17,7 +17,7 @@ export interface GapCell { gap: string; label: string; epa: number | null; rank:
 export interface Side { off: string; def: string; rows: RankRow[]; facts: { text: string; kind: string }[]; zones: Zone[]; gaps: GapCell[]; players: WatchPlayer[]; trend: string; sos: string; mismatch?: number }
 export interface Injury { name: string; pos: string; status: string; injury: string }
 export interface Matchup { game_id: string; week: number; away: string; home: string; awayName: string; homeName: string; awayRecord: string; homeRecord: string; gameday: string; gametime: string; weekday: string; line: string | null; sides: Side[]; injuries: Record<string, Injury[]>; throughWeek: number }
-export interface Chip { id: string; title: string; sub: string }
+export interface Chip { id: string; title: string; sub: string; val?: string; rank?: number; pos?: number; lo?: string; hi?: string }
 export interface EffCard { id: string; label: string; val: string; rank: number; tier: Tier }
 export interface Trend { title: string; sub: string; points: { week: number; v: number }[]; league: number; unit: string; invert: boolean }
 export interface TeamView {
@@ -33,7 +33,7 @@ export interface PlayerView {
   seriesMetrics: { id: string; label: string; unit: string; polarity: Polarity }[]
   weeks: Record<string, number | string | null>[]; season: Record<string, number | null>
   percentiles: PctRow[]; change: Change[]
-  log: { week: number; opp: string; line: string; epa: number | null; oppDefRank: number; oppTier: Tier }[]
+  log: { week: number; opp: string; line: string; c?: number[]; epa: number | null; oppDefRank: number; oppTier: Tier }[]; logCols?: string[]
   next: { opp: string; home: boolean; game_id: string; weekday: string; rows: { label: string; rank: number | null; rankTxt: string; tier: Tier }[] } | null
   epaUnit: string; throughWeek: number
 }

@@ -22,7 +22,7 @@ function color(t: number | null): string {
   if (t == null) return 'transparent'
   if (Math.abs(t) < MID / FULL) return 'var(--role)'
   const a = 0.45 + 0.55 * Math.abs(t)
-  return t > 0 ? `rgba(90,169,255,${a.toFixed(2)})` : `rgba(245,158,75,${a.toFixed(2)})`
+  return `color-mix(in srgb, var(${t > 0 ? '--good' : '--bad'}) ${Math.round(a * 100)}%, transparent)`
 }
 
 /** Shot zones as bars: bar length = share of shots (tick = league share); bar color = points per shot vs league.
@@ -39,7 +39,8 @@ export function ZoneBars({ zones, goodWhen, shareLabel, ppsLabel, who, showRank 
         <div className="zb-row zb-head" role="row">
           <span role="columnheader">Zone</span>
           <span role="columnheader">{shareLabel}</span>
-          <span role="columnheader" className="num">{ppsLabel}</span>
+          <span role="columnheader" className="num" style={{ textAlign: 'right' }}>Share</span>
+          <span role="columnheader" className="num" style={{ textAlign: 'right' }}>{ppsLabel}</span>
         </div>
         {zones.map((z) => {
           const t = score(z, goodWhen)
@@ -50,8 +51,8 @@ export function ZoneBars({ zones, goodWhen, shareLabel, ppsLabel, who, showRank 
               <span className="zb-track" aria-label={`${Math.round(z.share * 100)}% of shots`}>
                 <span className={'zb-bar' + (t == null ? ' few' : '')} style={{ width: `${(z.share / max) * 100}%`, background: color(t) }} />
                 {z.lgShare != null && <span className="zb-tick" style={{ left: `${(z.lgShare / max) * 100}%` }} />}
-                <span className="zb-pct">{Math.round(z.share * 100)}%</span>
               </span>
+              <span className="num" style={{ textAlign: 'right', color: 'var(--text2)' }}>{Math.round(z.share * 100)}%</span>
               <span className="num zb-val">
                 {z.n < MIN_SHOTS || z.pps == null ? <span className="small">n {z.n}</span> : z.pps.toFixed(2)}
                 {showRank && z.rank != null && z.n >= MIN_SHOTS && <span className="small"> · {ordinal(z.rank)}</span>}
@@ -67,13 +68,7 @@ export function ZoneBars({ zones, goodWhen, shareLabel, ppsLabel, who, showRank 
           )
         })}
       </div>
-      <div className="zb-legend small">
-        <span><i style={{ background: color(1) }} />better for {who}</span>
-        <span><i style={{ background: color(0) }} />within ±{MID.toFixed(2)}</span>
-        <span><i style={{ background: color(-1) }} />worse for {who}</span>
-        <span><i className="tick" />league share</span>
-      </div>
-      <p className="note" style={{ marginTop: 4 }}>Bar length = {shareLabel.toLowerCase()}. Color = points per shot vs league in that zone. Outlined bar = under {MIN_SHOTS} shots. Tap a row for FG% and counts.</p>
+      <div className="note" style={{ marginTop: 6 }}>Tick = league share · blue = better for {who} · dashed = under {MIN_SHOTS} shots · tap a row</div>
     </div>
   )
 }

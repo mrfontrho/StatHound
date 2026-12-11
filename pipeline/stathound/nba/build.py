@@ -382,31 +382,37 @@ class Builder:
                 return {"id": m, "label": BY_ID[m.replace("d_", "")].label if m.replace("d_", "") in BY_ID else m,
                         "val": nfmt(m.replace("d_", ""), t.at[tm, m]), "rank": r.at[tm, m], "tier": tier(r.at[tm, m])}
 
-            def chip(cid, title, sub):
-                return {"id": cid, "title": title, "sub": sub}
+            ENDS = {"pace": ("Slow", "Fast"), "three_rate": ("Few 3s", "Many 3s"), "rim_rate": ("Rarely", "Often"), "ast_rate": ("Isolation", "Ball movement"),
+                    "shot_quality": ("Good looks", "Tough shots"), "d_three_rate": ("Few 3s", "Many 3s"), "d_rim_rate": ("Rarely", "Often")}
+
+            def chip(cid, title, sub, rk=None):
+                c = {"id": cid, "title": title, "sub": sub, "lo": ENDS[cid][0], "hi": ENDS[cid][1]}
+                if rk is not None:
+                    c["rank"], c["pos"] = int(rk), round(1 - (rk - 1) / (N - 1), 3)
+                return c
 
             def word(rk, hi, lo, mid):
                 return hi if rk <= 8 else lo if rk >= 23 else mid
             pr = self.pace_rank[tm]
             off_chips = [
-                chip("pace", word(pr, "Fast pace", "Slow pace", "Average pace"), f"{self.pace[tm]:.1f} possessions/48 · {ordinal(pr)} fastest"),
+                chip("pace", word(pr, "Fast pace", "Slow pace", "Average pace"), f"{self.pace[tm]:.1f} possessions/48 · {ordinal(pr)} fastest", pr),
                 chip("three_rate", word(r.at[tm, "three_rate"], "Three-heavy", "Few threes", "Balanced shot mix"),
-                     f"{t.at[tm, 'three_rate'] * 100:.0f}% of shots are 3s · {ordinal(r.at[tm, 'three_rate'])} most"),
+                     f"{t.at[tm, 'three_rate'] * 100:.0f}% of shots are 3s · {ordinal(r.at[tm, 'three_rate'])} most", r.at[tm, "three_rate"]),
                 chip("rim_rate", word(t["rim_rate"].rank(ascending=False)[tm], "Attacks the rim", "Rarely at the rim", "Average rim volume"),
-                     f"{t.at[tm, 'rim_rate'] * 100:.0f}% of shots at the rim · {ordinal(t['rim_rate'].rank(ascending=False, method='min')[tm])} most"),
+                     f"{t.at[tm, 'rim_rate'] * 100:.0f}% of shots at the rim · {ordinal(t['rim_rate'].rank(ascending=False, method='min')[tm])} most", t["rim_rate"].rank(ascending=False, method="min")[tm]),
                 chip("ast_rate", word(r.at[tm, "ast_rate"], "Ball movement", "Isolation-leaning", "Average ball movement"),
-                     f"{t.at[tm, 'ast_rate'] * 100:.0f}% of makes assisted · {ordinal(r.at[tm, 'ast_rate'])} most"),
+                     f"{t.at[tm, 'ast_rate'] * 100:.0f}% of makes assisted · {ordinal(r.at[tm, 'ast_rate'])} most", r.at[tm, "ast_rate"]),
             ]
             d3 = t["d_three_rate"].rank(ascending=False, method="min")[tm]
             drim = t["d_rim_rate"].rank(ascending=False, method="min")[tm]
             dq, dqr = self.sq.at[tm, "dq"], self.sq.at[tm, "dq_rank"]
             def_chips = [
                 chip("shot_quality", word(dqr, "Allows tough shots", "Allows good looks", "Average shot quality allowed"),
-                     f"Opponent shot mix worth {dq:.3f} pts/shot at league rates · {ordinal(dqr)} best"),
+                     f"Opponent shot mix worth {dq:.3f} pts/shot at league rates · {ordinal(dqr)} best", dqr),
                 chip("d_three_rate", word(d3, "Gives up threes", "Runs teams off the line", "Average 3s allowed"),
-                     f"Opponents take {t.at[tm, 'd_three_rate'] * 100:.0f}% of shots from 3 · {ordinal(d3)} most"),
+                     f"Opponents take {t.at[tm, 'd_three_rate'] * 100:.0f}% of shots from 3 · {ordinal(d3)} most", d3),
                 chip("d_rim_rate", word(drim, "Leaky at the rim", "Protects the rim", "Average rim volume allowed"),
-                     f"Opponents take {t.at[tm, 'd_rim_rate'] * 100:.0f}% of shots at the rim · {ordinal(drim)} most"),
+                     f"Opponents take {t.at[tm, 'd_rim_rate'] * 100:.0f}% of shots at the rim · {ordinal(drim)} most", drim),
             ]
             tb = self.box[self.box["team_a"] == tm].sort_values("date")
             g_net = (100 * tb["pts"] / tb["poss"] - 100 * tb["o_pts"] / tb["o_poss"]).to_numpy()
@@ -495,6 +501,8 @@ class Builder:
                 ts_g = row["points"] / (2 * (fga + 0.44 * row["free_throws_attempted"])) if fga + row["free_throws_attempted"] else None
                 drk = self.r["drtg"].get(opp)
                 log.append({"date": str(row["game_date"]), "opp": opp, "home": row["home_away"] == "home", "line": line, "ts": ts_g,
+                            "c": [int(row["minutes"]), int(row["points"]), int(row["rebounds"]), int(row["assists"]), f"{fgm}-{fga}",
+                                  f"{int(row['three_point_field_goals_made'])}-{int(row['three_point_field_goals_attempted'])}"],
                             "oppDefRank": drk, "oppTier": opp_tier(drk)})
             zp = self.zp[self.zp["pid"] == pid].set_index("zone")
             ztot = zp["n"].sum() if len(zp) else 0
@@ -516,7 +524,7 @@ class Builder:
                                      "rank": dz["d_rank"].iloc[0], "val": f"{dz['d_pps'].iloc[0]:.2f}"})
                         dsr = dz["d_share_rank"].iloc[0]
                         rows.append({"label": f"{opp} share of opponent shots allowed {ZONE_TXT[mz[0]]}",
-                                     "rank": dsr, "val": f"{dz['d_share'].iloc[0] * 100:.0f}%", "tier": tier(dsr), "rankTxt": f"{ordinal(dsr)} most"})
+                                     "rank": dsr, "val": f"{dz['d_share'].iloc[0] * 100:.0f}%", "tier": "role", "rankTxt": f"{ordinal(dsr)} most"})
                 rows.append({"label": f"{opp} pace", "rank": self.pace_rank[opp], "val": f"{self.pace[opp]:.1f}", "style": True})
                 for x in rows:
                     x.setdefault("tier", "role" if x.get("style") else opp_tier(x["rank"]))

@@ -58,6 +58,8 @@ def pct_tier(p, polarity) -> str:
     return "good" if p >= 60 else "bad" if p <= 40 else "mid"
 
 
+LOG_COLS = {"QB": ["Att", "Yds", "TD", "INT"], "RB": ["Car", "Yds", "Tgt", "RecYd"], "WR": ["Tgt", "Rec", "Yds", "TD"], "TE": ["Tgt", "Rec", "Yds", "TD"]}
+
 class Builder:
     def __init__(self, season: int, out: Path, cache: Path):
         self.season, self.out = season, out
@@ -405,8 +407,13 @@ class Builder:
         style_rank = {c: st[c].rank(ascending=False, method="min") for c in ["proe", "early_pass", "shotgun", "go_rate", "adot", "opp_adot", "opp_early_pass", "deep_rate"]}
         style_rank["pace"] = st["pace"].rank(ascending=True, method="min")
         for t in self.ro.index:
+            ENDS = {"proe": ("Run-heavy", "Pass-heavy"), "pace": ("Slow", "Fast"), "go_rate": ("Rarely", "Often"), "adot": ("Short", "Deep"),
+                    "opp_adot": ("Short", "Deep"), "opp_early_pass": ("Run faced", "Pass faced")}
+
             def chip(cid, label, val_txt, rnk, word):
-                return {"id": cid, "title": label, "sub": f"{val_txt} · {ordinal(rnk)} {word}"}
+                # rank 1 = "most <word>"; pos 0..1 runs from least to most for the style slider
+                return {"id": cid, "title": label, "sub": f"{val_txt} · {ordinal(rnk)} {word}", "val": val_txt,
+                        "rank": int(rnk), "pos": round(1 - (rnk - 1) / 31, 3), "lo": ENDS[cid][0], "hi": ENDS[cid][1]}
             proe = st.at[t, "proe"]
             off_chips = [
                 chip("proe", "Pass-leaning" if proe > 0.01 else "Run-leaning" if proe < -0.01 else "Balanced",
@@ -525,18 +532,21 @@ class Builder:
                 opp = gr["defteam"]
                 if posn == "QB":
                     line = f"{int(gr['att'])} att · {int(gr['pass_yds'])} yds · {int(gr['pass_td'])} TD · {int(gr['ints'])} INT"
+                    cells = [int(gr['att']), int(gr['pass_yds']), int(gr['pass_td']), int(gr['ints'])]
                     e = gr["epa_db"] / gr["dropbacks"] if gr["dropbacks"] else None
                     drk = self.rd["pass_epa"].get(opp)
                 elif posn == "RB":
                     line = f"{int(gr['carries'])} car · {int(gr['rush_yds'])} yds · {int(gr['targets'])} tgt · {int(gr['rec_yds'])} rec yds"
+                    cells = [int(gr['carries']), int(gr['rush_yds']), int(gr['targets']), int(gr['rec_yds'])]
                     e = gr["epa_r"] / gr["carries"] if gr["carries"] else None
                     drk = self.rd["rush_epa"].get(opp)
                 else:
                     td = int(gr["rec_td"])
                     line = f"{int(gr['targets'])} tgt · {int(gr['rec'])} rec · {int(gr['rec_yds'])} yds" + (f" · {td} TD" if td else "")
+                    cells = [int(gr['targets']), int(gr['rec']), int(gr['rec_yds']), td]
                     e = gr["epa_t"] / gr["targets"] if gr["targets"] else None
                     drk = self.rd["pass_epa"].get(opp)
-                log.append({"week": int(gr["week"]), "opp": opp, "line": line, "epa": e, "oppDefRank": drk, "oppTier": tier(33 - drk) if drk else "mid"})
+                log.append({"week": int(gr["week"]), "opp": opp, "line": line, "c": cells, "epa": e, "oppDefRank": drk, "oppTier": tier(33 - drk) if drk else "mid"})
             nx = None
             if r["team"] in nxt:
                 opp, home, gid, wd = nxt[r["team"]]
@@ -559,7 +569,7 @@ class Builder:
                    "games": int(r["games"]), "qualified": bool(r["qualified"]), "nQualified": r.get("n_qualified"),
                    "minSample": f"{P.MIN_SAMPLE[posn][1]} {P.MIN_SAMPLE[posn][0]}",
                    "seriesMetrics": [{"id": m, "label": BY_ID[m].label, "unit": BY_ID[m].unit, "polarity": BY_ID[m].polarity} for m in P.SERIES_METRICS[posn]],
-                   "weeks": weeks, "season": {m: r[m] for m in P.SERIES_METRICS[posn]}, "percentiles": pct, "change": change, "log": log, "next": nx, "epaUnit": unit,
+                   "weeks": weeks, "season": {m: r[m] for m in P.SERIES_METRICS[posn]}, "percentiles": pct, "change": change, "log": log, "logCols": LOG_COLS[posn], "next": nx, "epaUnit": unit,
                    "throughWeek": self.through_week}
             write(self.out, f"player/{pid}.json", obj)
             if r["qualified"]:

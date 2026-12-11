@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LineTrend } from '../charts'
+import { LineTrend, ResultStrip, StyleSlider } from '../charts'
 import { ZoneBars } from '../court'
 import { fmt, href, oppTierN, ordinal, rankTierN, useData, useFollow } from '../lib'
 import { ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
@@ -62,21 +62,21 @@ export function NbaTeamsList() {
         {view === 'chart' ? (
           <section className="card">
             <div className="card-head"><h2>Offense vs defense</h2><InfoButton topic="nba-ratings" /></div>
-            <p className="cap">Points per 100 possessions vs league average, schedule-adjusted. Right = better offense; up = better defense. Dashed lines mark net +5 and −5. Tap a team.</p>
+            <p className="cap">Pts/100 vs league, schedule-adjusted · right = better O, up = better D</p>
             <Quadrant rows={data.rows} follow={follow.teams} />
           </section>
         ) : (
           <section className="card" style={{ padding: '8px 10px', overflowX: 'auto' }}>
-            <p className="cap" style={{ padding: '0 4px' }}>Ratings are points per 100 possessions vs league average ({data.lgRtg.toFixed(1)}), schedule-adjusted; defense lower = better. Small text = rank. Tap a header to sort.</p>
+            <p className="cap" style={{ padding: '0 4px' }}>Pts/100 vs league, schedule-adjusted · tap a header to sort</p>
             <table className="tbl">
               <thead><tr><th>Team</th><H k="adjNet">Net</H><H k="offAdj">Off</H><H k="defAdj">Def</H><H k="pace">Pace</H><H k="three">3PA%</H></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.team}>
                     <td><a href={href('nba', 'team', r.team)}><b>{r.team}</b>{follow.teams.includes('nba:' + r.team) && <span style={{ color: 'var(--accent)' }}> ★</span>}<span className="sub">{r.record}</span></a></td>
-                    <td className="num" style={{ color: tierColor(rankTierN(r.rk.adjNet, N)) }}>{fmt('rtg', r.adjNet, true)}<span className="sub">{ordinal(r.rk.adjNet)}</span></td>
-                    <td className="num" style={{ color: tierColor(rankTierN(r.rk.offAdj, N)) }}>{fmt('rtg', r.offAdj, true)}<span className="sub">{ordinal(r.rk.offAdj)}</span></td>
-                    <td className="num" style={{ color: tierColor(rankTierN(r.rk.defAdj, N)) }}>{fmt('rtg', r.defAdj, true)}<span className="sub">{ordinal(r.rk.defAdj)}</span></td>
+                    <td className="num" style={{ color: tierColor(r.rk.adjNet <= 5 ? 'good' : r.rk.adjNet >= 26 ? 'bad' : 'mid') }}>{fmt('rtg', r.adjNet, true)}<span className="sub">{ordinal(r.rk.adjNet)}</span></td>
+                    <td className="num" style={{ color: tierColor(r.rk.offAdj <= 5 ? 'good' : r.rk.offAdj >= 26 ? 'bad' : 'mid') }}>{fmt('rtg', r.offAdj, true)}<span className="sub">{ordinal(r.rk.offAdj)}</span></td>
+                    <td className="num" style={{ color: tierColor(r.rk.defAdj <= 5 ? 'good' : r.rk.defAdj >= 26 ? 'bad' : 'mid') }}>{fmt('rtg', r.defAdj, true)}<span className="sub">{ordinal(r.rk.defAdj)}</span></td>
                     <td className="num" style={{ color: 'var(--text2)' }}>{r.pace.toFixed(1)}</td>
                     <td className="num" style={{ color: 'var(--text2)' }}>{fmt('pct', r.three)}</td>
                   </tr>
@@ -85,7 +85,7 @@ export function NbaTeamsList() {
             </table>
           </section>
         )}
-        <p className="note">Through {dayLabel(data.through)}. Garbage time excluded. Pace and 3PA% are style, not good or bad.</p>
+
       </main>
     </>
   )
@@ -106,59 +106,56 @@ export default function NbaTeamPage({ abbr }: { abbr: string }) {
       <Header title={data.name} sub={`${data.record} · through ${dayLabel(data.through)}`}
         right={<button className="iconbtn" aria-label={followed ? 'Unfollow team' : 'Follow team'} aria-pressed={followed} onClick={() => toggle('teams', key)} style={{ color: followed ? 'var(--accent)' : undefined }}><Icon name="star" fill={followed} /></button>} />
       <main>
-        <section className="card">
+        <section className="card hero">
           <div className="card-head"><h2>Net rating</h2><InfoButton topic="nba-ratings" /></div>
-          <div className="grid2" style={{ marginTop: 8 }}>
-            <div className="stat"><div className="small">Season</div><div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontWeight: 700, fontSize: 18 }}>{data.net}</span><Rank r={data.netRank} tier={rankTierN(data.netRank, N)} small /></div></div>
-            <div className="stat"><div className="small">Schedule-adjusted</div><div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontWeight: 700, fontSize: 18 }}>{data.adjNet}</span><Rank r={data.adjNetRank} tier={rankTierN(data.adjNetRank, N)} small /></div></div>
+          <div className="grid2" style={{ marginTop: 10 }}>
+            <div className="stat"><div className="k">Season</div><div className="row" style={{ justifyContent: 'space-between' }}><span className="v" style={{ color: tierColor(rankTierN(data.netRank, N)) }}>{data.net}</span><Rank r={data.netRank} tier={rankTierN(data.netRank, N)} small /></div></div>
+            <div className="stat"><div className="k">Schedule-adj.</div><div className="row" style={{ justifyContent: 'space-between' }}><span className="v" style={{ color: tierColor(rankTierN(data.adjNetRank, N)) }}>{data.adjNet}</span><Rank r={data.adjNetRank} tier={rankTierN(data.adjNetRank, N)} small /></div></div>
           </div>
-          <div className="small" style={{ marginTop: 8 }}>Last 10 games: <b>{ordinal(data.net10Rank)}</b> · schedule so far: {ordinal(data.sosRank)} toughest.</div>
-          <div style={{ marginTop: 10 }}>
-            <LineTrend points={data.trend.points} league={0} unit="rtg" invert={false} throughWeek={Math.max(...data.trend.points.map((p) => p.week), 1)} xLabel="Game" leagueLabel="Even" />
+          <div style={{ marginTop: 12 }}>
+            <LineTrend fill points={data.trend.points} league={0} unit="rtg" invert={false} throughWeek={Math.max(...data.trend.points.map((p) => p.week), 1)} xLabel="Game" leagueLabel="Even" />
           </div>
-          <p className="cap">{data.trend.title}. {data.trend.sub}</p>
+          <p className="meta" style={{ marginTop: 4 }}>5-game rolling net · last 10: {ordinal(data.net10Rank)} · schedule: {ordinal(data.sosRank)} toughest</p>
         </section>
 
         <Segmented label="Unit" value={unit} onChange={setUnit} options={[['offense', 'Offense'], ['defense', 'Defense']]} />
 
         <section className="card">
           <h2>Identity</h2>
-          <p className="cap">How this {isOff ? 'offense' : 'defense'} plays. Style, not good or bad.</p>
-          <div className="grid2" style={{ marginTop: 8 }}>
-            {u.chips.map((c) => <div key={c.id} className="stat"><div style={{ fontWeight: 700 }}>{c.title}</div><div className="small">{c.sub}</div></div>)}
+          <p className="cap">How it plays: style, not good or bad</p>
+          <div style={{ marginTop: 6 }}>
+            {u.chips.map((c) => c.pos != null
+              ? <StyleSlider key={c.id} title={c.title} sub={c.sub.split(' · ')[0]} pos={c.pos} lo={c.lo ?? ''} hi={c.hi ?? ''} plain={c.id === 'shot_quality'} />
+              : <div key={c.id} className="slider"><div><div className="t">{c.title}</div><div className="s">{c.sub}</div></div></div>)}
           </div>
         </section>
 
         <section className="card">
           <div className="card-head"><h2>Four factors</h2><InfoButton topic="nba-factors" /></div>
-          <p className="cap">Rank among {N} {isOff ? 'offenses' : 'defenses'} (1st = best). Garbage time excluded.</p>
-          <div className="grid2" style={{ marginTop: 8 }}>
+          <div className="grid2" style={{ marginTop: 10 }}>
             {u.eff.map((e) => (
               <div key={e.id} className="stat">
-                <div className="small">{isOff ? e.label : e.id === 'drtg' ? 'Defensive rating' : 'Opp. ' + e.label.toLowerCase()}</div>
-                <div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontWeight: 700, fontSize: 18 }}>{e.val}</span><Rank r={e.rank} tier={e.tier} small /></div>
+                <div className="k">{isOff ? e.label : e.id === 'drtg' ? 'Defensive rating' : 'Opp. ' + e.label.toLowerCase()}</div>
+                <div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontWeight: 700, fontSize: 20 }}>{e.val}</span><Rank r={e.rank} tier={e.tier} small /></div>
               </div>
             ))}
           </div>
-          <div className="small" style={{ marginTop: 10 }}>Rating rank: <b>{ordinal(u.adjRank)}</b> schedule-adjusted · <b>{ordinal(u.last10Rank)}</b> over the last 10 games.</div>
+          <p className="meta" style={{ marginTop: 8 }}>Rank of {N} · rating adj. {ordinal(u.adjRank)} · last 10: {ordinal(u.last10Rank)}</p>
         </section>
 
         <section className="card">
           <div className="card-head"><h2>{isOff ? `Where ${data.team} shoots` : `Where opponents shoot on ${data.team}`}</h2><InfoButton topic="nba-court" /></div>
-          <p className="cap">{isOff
-            ? `Bars: share of ${data.team}'s shots. Number and color: ${data.team}'s points per shot there vs league (blue = better), with its rank.`
-            : `Bars: share of opponents' shots against ${data.team}. Number and color: points per shot allowed vs league (blue = stingy), heavily shrunk because zone defense is noisy. The shot mix allowed is the steadier signal.`}</p>
+          <p className="cap">{isOff ? 'Length = shot share · color = pts/shot vs league' : 'Length = opponent shot share · color = pts/shot allowed vs league'}</p>
           <ZoneBars zones={u.zones} goodWhen={isOff ? 'high' : 'low'} who={data.team} shareLabel={isOff ? 'Shot share' : 'Opp. share'} ppsLabel={isOff ? 'Pts/shot' : 'Allowed'} showRank nTeams={N} />
         </section>
 
         {data.out.length > 0 && (
           <section className="card">
             <h2>Recently out</h2>
-            <p className="cap">Regulars (15+ min/game) missing from {data.team}'s most recent box scores. Not an injury report.</p>
+            <p className="cap">Regulars missing from the latest box scores · not an injury report</p>
             {data.out.map((p) => (
               <a key={p.id} className="list-link" href={href('nba', 'player', p.id)}>
-                <div className="grow"><div style={{ fontWeight: 600, fontSize: 14 }}>{p.name}</div><div className="small">{p.txt}</div></div>
-                <span className="chev">›</span>
+                <div className="grow"><div className="t1">{p.name}</div><div className="t2">{p.txt}</div></div>
               </a>
             ))}
           </section>
@@ -167,28 +164,26 @@ export default function NbaTeamPage({ abbr }: { abbr: string }) {
         {data.upcoming.length > 0 && (
           <section className="card">
             <h2>Upcoming</h2>
-            <p className="cap">Chip = opponent's net-rating rank (blue = weaker opponent). B2B = second night of a back-to-back.</p>
+            <p className="cap">Chip = opponent's net-rating rank · blue = weaker opponent</p>
             {data.upcoming.map((g) => (
               <a key={g.game_id} className="list-link" href={href('nba', 'game', g.game_id)}>
                 <span className="small" style={{ width: 70, whiteSpace: 'nowrap' }}>{dayLabel(g.date).replace(/^\w+, /, '')}</span>
-                <span className="grow"><b>{g.home ? 'vs' : '@'} {g.opp}</b>{g.rest === 0 && <span className="badge">B2B</span>}</span>
+                <span className="grow"><b>{g.home ? 'vs' : '@'} {g.opp}</b>{g.rest === 0 && <span className="chip" style={{ marginLeft: 6, fontSize: 11, padding: '1px 6px' }}>B2B</span>}</span>
                 <Rank r={g.oppNetRank} tier={oppTierN(g.oppNetRank, N)} small />
-                <span className="chev">›</span>
               </a>
             ))}
           </section>
         )}
 
-        <section className="card">
-          <h2>Results</h2>
-          {data.results.slice(0, 20).map((g) => (
-            <a key={g.game_id} className="list-link" href={href('nba', 'team', g.opp)}>
-              <span className="small" style={{ width: 70, whiteSpace: 'nowrap' }}>{dayLabel(g.date).replace(/^\w+, /, '')}</span>
-              <span className="grow">{g.home ? 'vs' : '@'} {g.opp}</span>
-              <span style={{ fontWeight: 600, color: g.result?.startsWith('W') ? 'var(--good)' : 'var(--bad)' }}>{g.result}</span>
-            </a>
-          ))}
-        </section>
+        {data.results.length > 0 && (
+          <section className="card">
+            <h2>Results</h2>
+            <ResultStrip
+              games={data.results.slice().reverse().map((g) => ({ key: g.game_id, res: g.result, tag: dayLabel(g.date).replace(/^\w+, /, '').replace(/^\w+ /, ''), opp: g.opp, home: g.home, href: href('nba', 'team', g.opp) }))}
+              label={(g) => `${g.home ? 'vs' : '@'} ${g.opp}: ${g.res}`}
+            />
+          </section>
+        )}
       </main>
     </>
   )

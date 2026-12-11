@@ -1,26 +1,97 @@
 import { useState } from 'react'
-import { fmt, oppTierN, ordinal, rankTierN } from './lib'
+import { fmt, ordinal } from './lib'
 import type { GapCell, RankRow, Zone } from './types'
-import { Rank } from './ui'
 
-/** Offense rank (left) vs the defense it faces (right), from the offense's point of view:
- *  blue = good for the offense (a strong offense, or a weak defense). Bar leans to whichever side has the edge. */
+/** One offense-vs-defense row. Label + both raw values on the left, a diverging bar that leans toward the
+ *  side with the edge, and "5 v 31" on the right with only the advantaged side colored. Offense POV. */
 export function RankPair({ row, adj, n = 32 }: { row: RankRow; adj: boolean; n?: number }) {
   const useAdj = adj && row.oAdj != null
   const o = useAdj ? row.oAdj! : row.o
   const d = useAdj ? row.dAdj! : row.d
   const diff = ((d - o) / (n - 1)) * 50
+  const even = Math.abs(diff) < 6
+  const col = even ? 'var(--muted)' : diff > 0 ? 'var(--good)' : 'var(--bad)'
   return (
     <div className="pair">
-      <div className="pv"><Rank r={o} tier={rankTierN(o, n)} /><span className="num">{row.oVal}</span></div>
-      <div>
-        <div className="lbl">{row.label}{useAdj && <span className="adj"> · adj.</span>}</div>
-        <div className="bar" aria-hidden="true">
-          <span className="mid" />
-          <span className="fill" style={{ left: `${diff >= 0 ? 50 - diff : 50}%`, width: `${Math.max(Math.abs(diff), 1)}%`, background: Math.abs(diff) < 6 ? 'var(--muted)' : diff > 0 ? 'var(--good)' : 'var(--bad)' }} />
-        </div>
+      <div className="lbl">{row.label}<span className="num">{row.oVal} v {row.dVal}</span></div>
+      <div className="bar" aria-hidden="true">
+        <span className="mid" />
+        <span className="fill" style={{ left: `${diff >= 0 ? 50 - diff : 50}%`, width: `${Math.max(Math.abs(diff), 1)}%`, background: col }} />
       </div>
-      <div className="pv"><Rank r={d} tier={oppTierN(d, n)} /><span className="num">{row.dVal}</span></div>
+      <div className="rr num" aria-label={`offense ${ordinal(o)}, defense ${ordinal(d)} of ${n}`}>
+        <span style={{ color: !even && diff > 0 && o <= n / 3 ? 'var(--good)' : !even && diff < 0 && o > n - n / 3 ? 'var(--bad)' : undefined }}>{o}</span>
+        <span className="vs">v</span>
+        <span style={{ color: !even && diff > 0 && d > n - n / 3 ? 'var(--good)' : !even && diff < 0 && d <= n / 3 ? 'var(--bad)' : undefined }}>{d}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Compact edge bar for game lists: offense rank vs the defense it faces, offense POV. */
+export function EdgeRow({ off, o, d, n = 32 }: { off: string; o: number; d: number; n?: number }) {
+  const diff = ((d - o) / (n - 1)) * 50
+  const even = Math.abs(diff) < 6
+  return (
+    <div className="edgerow" aria-label={`${off} offense ${ordinal(o)} vs defense ${ordinal(d)}`}>
+      <b>{off}</b>
+      <span className="edgebar"><span className="mid" /><span className="fill" style={{ left: `${diff >= 0 ? 50 - diff : 50}%`, width: `${Math.max(Math.abs(diff), 1.5)}%`, background: even ? 'var(--muted)' : diff > 0 ? 'var(--good)' : 'var(--bad)' }} /></span>
+      <span className="num" style={{ textAlign: 'right', color: 'var(--text2)' }}>{o} <span style={{ color: 'var(--muted)' }}>v</span> {d}</span>
+    </div>
+  )
+}
+
+/** Season results as a strip of squares: margin inside, tap for the score. */
+export function ResultStrip({ games, label }: { games: { key: string; res: string | null; tag: string; opp: string; home: boolean; href?: string }[]; label: (g: { opp: string; home: boolean; res: string | null; tag: string }) => string }) {
+  const [sel, setSel] = useState<string | null>(null)
+  const parse = (r: string) => { const m = r.match(/^([WLT])\D*(\d+)[–-](\d+)/); return m ? { k: m[1], mg: Number(m[2]) - Number(m[3]) } : { k: 'T', mg: 0 } }
+  const g = games.find((x) => x.key === sel)
+  const wins = games.filter((x) => x.res?.startsWith('W')).length
+  return (
+    <div>
+      <div className="rstrip">
+        {games.map((x) => {
+          const p = parse(x.res ?? '')
+          return (
+            <button key={x.key} className={p.k.toLowerCase()} aria-pressed={sel === x.key} onClick={() => setSel(sel === x.key ? null : x.key)} aria-label={label(x)}>
+              {p.mg > 0 ? '+' + p.mg : p.mg < 0 ? '−' + Math.abs(p.mg) : '0'}<span>{x.tag}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="small" style={{ marginTop: 8, minHeight: 18 }}>
+        {g ? <>{label(g)}{g.href && <> · <a className="link" href={g.href}>{g.opp} ›</a></>}</> : <>{wins}–{games.length - wins} · number = point margin · tap a game</>}
+      </div>
+    </div>
+  )
+}
+
+/** Point estimate with a ±band around zero. Used for expected offense vs league. */
+export function IntervalBar({ v, band, max = 15 }: { v: number; band: number; max?: number }) {
+  const m = Math.max(max, Math.abs(v) + band + 1)
+  const x = (t: number) => `${((t + m) / (2 * m)) * 100}%`
+  const tone = Math.abs(v) <= band ? 'var(--muted)' : v > 0 ? 'var(--good)' : 'var(--bad)'
+  return (
+    <div className="ival" aria-label={`${v.toFixed(1)} plus or minus ${band.toFixed(1)}`}>
+      <span className="axis" />
+      <span className="zero" style={{ left: x(0) }} />
+      <span className="band" style={{ left: x(v - band), width: `${(band / m) * 100}%`, background: tone }} />
+      <span className="pt" style={{ left: x(v), background: tone }} />
+      <span className="lab" style={{ left: x(-m + 0.5), transform: 'none' }}>−{Math.round(m)}</span>
+      <span className="lab" style={{ left: x(0) }}>0</span>
+      <span className="lab" style={{ left: 'auto', right: 0, transform: 'none' }}>+{Math.round(m)}</span>
+    </div>
+  )
+}
+
+/** A style stat as a position on a track (teal ← → violet ends), not a grade. pos 0..1. */
+export function StyleSlider({ title, sub, pos, lo, hi, plain = false }: { title: string; sub: string; pos: number; lo: string; hi: string; plain?: boolean }) {
+  return (
+    <div className="slider">
+      <div><div className="t">{title}</div><div className="s">{sub}</div></div>
+      <div>
+        <div className={'trk' + (plain ? ' plain' : '')}><span className="dot2" style={{ left: `${Math.max(0, Math.min(1, pos)) * 100}%` }} /></div>
+        <div className="ends"><span>{lo}</span><span>{hi}</span></div>
+      </div>
     </div>
   )
 }
@@ -36,7 +107,7 @@ export function rankBg(r: number | null | undefined, n = 99) {
   const t = (r - 16.5) / 15.5 // -1 (best) .. +1 (worst)
   if (Math.abs(t) < 0.25) return 'var(--mid-bg)'
   const a = ((Math.abs(t) - 0.25) / 0.75) * Math.min(1, 0.4 + n / 100) // fades smoothly below ~60 plays
-  return t < 0 ? `rgba(90,169,255,${(0.2 + a * 0.55).toFixed(2)})` : `rgba(245,158,75,${(0.2 + a * 0.55).toFixed(2)})`
+  return `color-mix(in srgb, var(${t < 0 ? '--good' : '--bad'}) ${Math.round((0.2 + a * 0.55) * 100)}%, transparent)`
 }
 
 /** Pass zones by depth × direction. Color = rank in that zone (1st = best for whoever is being rated).
@@ -54,35 +125,42 @@ export function ZoneGrid({ zones, shareOf, verb = 'allows', invert = false }: { 
           ...zones.map((z, i) => ({ z, i })).filter(({ z }) => z.depthLabel === dl).map(({ z, i }) => (
             <button key={i} className="cell" onClick={() => setSel(sel === i ? null : i)} aria-pressed={sel === i}
               aria-label={`${dl} ${z.dir}: ${ordinal(z.rank)} of 32, ${verb} ${fmt('epa', z.epa)} EPA per attempt${shareOf ? `, ${Math.round(z.share * 100)}% of ${shareOf} attempts` : ''}`}
-              style={{ background: rankBg(invert && z.rank != null ? 33 - z.rank : z.rank, z.n), border: sel === i ? '2px solid var(--text)' : '0', padding: 0 }}>
-              <span className="num" style={{ fontSize: 14, fontWeight: 700, opacity: z.n < MIN_ZONE ? 0.6 : 1 }}>{z.n < MIN_ZONE ? `n${z.n}` : ordinal(z.rank)}</span>
-              {shareOf && <span className="num" style={{ fontSize: 10, opacity: 0.85 }}>{Math.round(z.share * 100)}% of att.</span>}
+              style={{ background: rankBg(invert && z.rank != null ? 33 - z.rank : z.rank, z.n), border: sel === i ? '2px solid var(--text)' : '0', padding: 0, position: 'relative' }}>
+              <span className="num" style={{ fontSize: 16, fontWeight: 700, opacity: z.n < MIN_ZONE ? 0.6 : 1 }}>{z.n < MIN_ZONE || z.rank == null ? '—' : Math.round(z.rank)}</span>
+              {shareOf && <span aria-hidden="true" style={{ position: 'absolute', left: 6, bottom: 5, height: 3, borderRadius: 2, background: 'var(--text)', opacity: 0.7, width: `calc(${Math.min(1, z.share / 0.25) * 100}% - 12px)` }} />}
             </button>
           )),
         ])}
       </div>
       <div className="small" style={{ textAlign: 'center', marginTop: 8, minHeight: 32 }}>
         {s ? <>{s.depthLabel === 'Behind LOS' ? 'Behind the line' : s.depthLabel + ' yds'}, {s.dir}: {verb} <b className="num">{fmt('epa', s.epa)}</b> EPA/attempt · {ordinal(s.rank)} of 32 · {s.n} attempts{shareOf ? ` · ${Math.round(s.share * 100)}% of ${shareOf} attempts` : ''}</>
-          : <>↑ downfield · tap a zone for EPA and sample size · hatched = under {MIN_ZONE} attempts</>}
+          : <>↑ downfield · number = rank{shareOf ? ` · bar = ${shareOf} share` : ''} · tap for detail</>}
       </div>
     </div>
   )
 }
 
 export function GapStrip({ gaps, shareOf, verb = 'allows', invert = false }: { gaps: GapCell[]; shareOf?: string; verb?: 'allows' | 'gains'; invert?: boolean }) {
+  const [sel, setSel] = useState<string | null>(null)
+  const g = gaps.find((x) => x.gap === sel)
   return (
-    <div className="heat" style={{ gridTemplateColumns: 'repeat(5, minmax(0,1fr))' }}>
-      {gaps.map((g) => (
-        <div key={g.gap} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div className="cell" style={{ width: '100%', background: rankBg(invert && g.rank != null ? 33 - g.rank : g.rank, g.n ?? 99), minHeight: 64 }} aria-label={`${g.label}: ${ordinal(g.rank)} of 32, ${verb} ${fmt('epa', g.epa)} EPA per carry${shareOf ? `, ${Math.round(g.share * 100)}% of ${shareOf} carries` : ''}`}>
-            <span className="num" style={{ fontSize: 14, fontWeight: 700 }}>{ordinal(g.rank)}</span>
-            <span className="num" style={{ fontSize: 10, opacity: 0.85 }}>{fmt('epa', g.epa)}</span>
-            {shareOf && <span className="num" style={{ fontSize: 10, opacity: 0.85 }}>{Math.round(g.share * 100)}%</span>}
-            <span className="num" style={{ fontSize: 9, opacity: 0.7 }}>n{g.n ?? '—'}</span>
+    <div>
+      <div className="heat" style={{ gridTemplateColumns: 'repeat(5, minmax(0,1fr))' }}>
+        {gaps.map((x) => (
+          <div key={x.gap} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+            <button className="cell" onClick={() => setSel(sel === x.gap ? null : x.gap)} aria-pressed={sel === x.gap}
+              style={{ width: '100%', background: rankBg(invert && x.rank != null ? 33 - x.rank : x.rank, x.n ?? 99), minHeight: 50, border: sel === x.gap ? '2px solid var(--text)' : 0, padding: 0, position: 'relative' }}
+              aria-label={`${x.label}: ${ordinal(x.rank)} of 32, ${verb} ${fmt('epa', x.epa)} EPA per carry${shareOf ? `, ${Math.round(x.share * 100)}% of ${shareOf} carries` : ''}`}>
+              <span className="num" style={{ fontSize: 16, fontWeight: 700 }}>{x.rank == null ? '—' : Math.round(x.rank)}</span>
+              {shareOf && <span aria-hidden="true" style={{ position: 'absolute', left: 5, bottom: 5, height: 3, borderRadius: 2, background: 'var(--text)', opacity: 0.7, width: `calc(${Math.min(1, x.share / 0.35) * 100}% - 10px)` }} />}
+            </button>
+            <span style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>{x.label}</span>
           </div>
-          <span style={{ fontSize: 10, color: 'var(--muted)', textAlign: 'center' }}>{g.label}</span>
-        </div>
-      ))}
+        ))}
+      </div>
+      <div className="small" style={{ textAlign: 'center', marginTop: 6, minHeight: 18 }}>
+        {g ? <>{g.label}: {verb} <b className="num">{fmt('epa', g.epa)}</b> EPA/carry · {ordinal(g.rank)} of 32 · {g.n ?? '—'} carries{shareOf ? ` · ${Math.round(g.share * 100)}% of ${shareOf} carries` : ''}</> : <>Run gaps, left to right · tap for detail</>}
+      </div>
     </div>
   )
 }
@@ -113,7 +191,7 @@ export function WeekBars({ points, throughWeek, unit, season, onPick, picked }: 
       <div style={{ position: 'relative', height: H, borderBottom: '1px solid var(--line2)' }}>
         {season != null && <span className="num" style={{ position: 'absolute', right: 0, top: Math.max(0, y(season) - 16), fontSize: 10, color: 'var(--text2)', background: 'var(--card)', padding: '0 3px', borderRadius: 3, zIndex: 1 }}>season {fmt(unit, season)}</span>}
         <span className="num" style={{ position: 'absolute', left: 0, top: 0, fontSize: 10, color: 'var(--faint)', zIndex: 1 }}>{fmt(unit, hi / 1.12)}</span>
-        <span className="num" style={{ position: 'absolute', left: 0, bottom: 2, fontSize: 10, color: 'var(--faint)', zIndex: 1 }}>{fmt(unit, lo)}</span>
+        {lo < 0 && <span className="num" style={{ position: 'absolute', left: 0, bottom: 2, fontSize: 10, color: 'var(--faint)', zIndex: 1 }}>{fmt(unit, lo)}</span>}
         <div style={{ position: 'absolute', inset: 0, display: 'flex', gap: 3 }}>
           {weeks.map((w) => {
             const p = byWeek.get(w)
@@ -138,37 +216,45 @@ export function WeekBars({ points, throughWeek, unit, season, onPick, picked }: 
       <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>
         {weeks.map((w) => <span key={w} className="num" style={{ flex: 1, textAlign: 'center', fontSize: 10, color: picked === w ? 'var(--text)' : 'var(--faint)' }}>{w}</span>)}
       </div>
-      <div className="row" style={{ flexWrap: 'wrap', gap: 12, marginTop: 10, fontSize: 11, color: 'var(--text2)' }}>
-        <span className="row" style={{ gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: 'var(--role)' }} />One game (tap)</span>
-        <span className="row" style={{ gap: 5 }}><span style={{ width: 14, height: 2, background: 'var(--text)' }} />3-game average</span>
-        <span className="row" style={{ gap: 5 }}><span style={{ width: 14, borderTop: '2px dashed var(--muted)' }} />Season average</span>
-      </div>
+      <div className="note" style={{ marginTop: 6 }}>Bars = games · line = 3-game avg · dashed = season</div>
     </div>
   )
 }
 
-export function LineTrend({ points, league, unit, invert, throughWeek, xLabel = 'Wk', leagueLabel = 'League avg' }: { points: { week: number; v: number }[]; league: number; unit: string; invert: boolean; throughWeek: number; xLabel?: string; leagueLabel?: string }) {
+export function LineTrend({ points, league, unit, invert, throughWeek, xLabel = 'Wk', leagueLabel = 'League avg', fill = false, neutral = false }: { points: { week: number; v: number }[]; league: number; unit: string; invert: boolean; throughWeek: number; xLabel?: string; leagueLabel?: string; fill?: boolean; neutral?: boolean }) {
   if (!points.length) return null
   const vals = points.map((p) => p.v).concat(league)
   const pad = (Math.max(...vals) - Math.min(...vals)) * 0.15 || 0.05
   const lo = Math.min(...vals) - pad, hi = Math.max(...vals) + pad
   const H = 130, W = 100
-  const x = (w: number) => ((w - 1) / Math.max(throughWeek - 1, 1)) * (W - 4) + 2
+  const x = (w: number) => ((w - 1) / Math.max(throughWeek - 1, 1)) * (W - 14) + 2
   const y = (v: number) => (invert ? 6 + ((v - lo) / (hi - lo)) * (H - 12) : H - 6 - ((v - lo) / (hi - lo)) * (H - 12))
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.week)} ${y(p.v)}`).join(' ')
+  const area = `${d} L${x(points[points.length - 1].week)} ${y(league)} L${x(points[0].week)} ${y(league)} Z`
+  const last = points[points.length - 1]
+  const good = (v: number) => (invert ? v < league : v > league)
   return (
     <div>
       <div style={{ position: 'relative' }}>
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: '100%', height: H, display: 'block' }} role="img" aria-label="Weekly trend line">
-          <line x1="0" x2={W} y1={y(league)} y2={y(league)} stroke="var(--muted)" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: '100%', height: H, display: 'block' }} role="img" aria-label="Trend line">
+          {fill && (
+            <>
+              <defs>
+                <clipPath id="lt-above"><rect x="0" y="0" width={W} height={y(league)} /></clipPath>
+                <clipPath id="lt-below"><rect x="0" y={y(league)} width={W} height={H - y(league)} /></clipPath>
+              </defs>
+              <path d={area} fill="var(--good)" opacity="0.18" clipPath="url(#lt-above)" />
+              <path d={area} fill="var(--bad)" opacity="0.18" clipPath="url(#lt-below)" />
+            </>
+          )}
+          <line x1="0" x2={W} y1={y(league)} y2={y(league)} stroke="var(--faint)" vectorEffect="non-scaling-stroke" />
           <path d={d} fill="none" stroke="var(--text)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
         </svg>
-        <span style={{ position: 'absolute', right: 0, top: Math.max(0, y(league) - 16), fontSize: 10, color: 'var(--muted)', background: 'var(--card)', padding: '0 4px' }}>{leagueLabel} {fmt(unit, league)}</span>
-        <span className="num" style={{ position: 'absolute', left: 0, top: 0, fontSize: 10, color: 'var(--faint)' }}>{fmt(unit, invert ? lo : hi)}</span>
-        <span className="num" style={{ position: 'absolute', left: 0, bottom: 0, fontSize: 10, color: 'var(--faint)' }}>{fmt(unit, invert ? hi : lo)}</span>
+        <span style={{ position: 'absolute', left: 0, top: Math.max(0, y(league) - 15), fontSize: 11, color: 'var(--muted)' }}>{leagueLabel} {fmt(unit, league)}</span>
+        <span className="num" style={{ position: 'absolute', right: 0, top: Math.max(0, Math.min(H - 16, y(last.v) - 8)), fontSize: 12, fontWeight: 700, color: neutral ? 'var(--text)' : good(last.v) ? 'var(--good)' : 'var(--bad)' }}>{fmt(unit, last.v)}</span>
       </div>
-      <div className="num" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--faint)', marginTop: 4 }}>
-        <span>{xLabel} 1</span><span>{xLabel} {throughWeek}</span>
+      <div className="num" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--faint)', marginTop: 4 }}>
+        <span>{xLabel} 1</span><span style={{ marginRight: 40 }}>{xLabel} {throughWeek}</span>
       </div>
     </div>
   )
@@ -176,10 +262,13 @@ export function LineTrend({ points, league, unit, invert, throughWeek, xLabel = 
 
 export function PctBar({ pct, tier }: { pct: number | null; tier: string }) {
   const color = tier === 'good' ? 'var(--good)' : tier === 'bad' ? 'var(--bad)' : tier === 'role' ? 'var(--role)' : tier === 'style' ? 'var(--run)' : 'var(--muted)'
+  const p = pct ?? 0
   return (
     <span className="pctbar">
       <span className="med" />
-      <span className="fill" style={{ width: `${pct ?? 0}%`, background: color }} />
+      <span className="fill" style={{ width: `${p}%`, background: color, opacity: 0.85 }} />
+      {pct != null && <span className="pn" style={p > 18 ? { right: `calc(${100 - p}% + 5px)`, color: '#fff' } : { left: `calc(${p}% + 5px)` }}>{Math.round(p)}</span>}
+      {pct == null && <span className="pn" style={{ left: 6, color: 'var(--muted)', fontWeight: 500 }}>not ranked</span>}
     </span>
   )
 }
@@ -197,17 +286,15 @@ export function ProeGrid({ cells }: { cells: { down: number; dist: string; v: nu
             const c = cells.find((x) => x.down === dn && x.dist === ds)
             const v = c?.v ?? null, n = c?.n ?? 0
             const a = v == null ? 0 : Math.min(Math.abs(v) / 0.15, 1) * Math.min(1, 0.4 + n / 100)
-            const bg = v == null || n < MIN_N ? THIN : v >= 0 ? `rgba(155,123,255,${(0.12 + a * 0.6).toFixed(2)})` : `rgba(43,179,163,${(0.12 + a * 0.6).toFixed(2)})`
+            const bg = v == null || n < MIN_N ? THIN : `color-mix(in srgb, var(${v >= 0 ? '--pass' : '--run'}) ${Math.round((0.12 + a * 0.6) * 100)}%, transparent)`
             return (
               <div key={`${dn}${ds}`} className="cell" style={{ background: bg, opacity: n < MIN_N ? 0.7 : 1 }} aria-label={`${ordinal(dn)} and ${ds}: ${fmt('pct', v, true)} pass rate over expected, ${n} plays`}>
-                <span className="num" style={{ fontSize: 13, fontWeight: 600 }}>{n ? fmt('pct', v, true).replace('.0%', '%') : '—'}</span>
-                <span className="num" style={{ fontSize: 10, opacity: 0.8 }}>n{n}</span>
+                <span className="num" style={{ fontSize: 14, fontWeight: 600 }}>{n && v != null ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v * 100)) + '%' : '—'}</span>
               </div>
             )
           }),
         ])}
       </div>
-      <div className="small" style={{ textAlign: 'center', marginTop: 6 }}>Hatched = under {MIN_N} plays: too few to read.</div>
       <div className="legend"><span>Runs more</span><span className="ramp" style={{ background: 'linear-gradient(90deg, var(--run), var(--mid-bg), var(--pass))' }} /><span>Passes more</span></div>
     </div>
   )

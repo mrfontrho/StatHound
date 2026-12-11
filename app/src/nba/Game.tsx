@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { RankPair } from '../charts'
 import { ZoneBars } from '../court'
 import { href, ordinal, useData } from '../lib'
-import { ErrorBox, Header, InfoButton, Loading, Rank, Segmented } from '../ui'
-import { dayLabel, tipTime } from './Home'
+import { ErrorBox, Header, InfoButton, Loading, Rank, Segmented, Takeaway } from '../ui'
+import { dayLabel, EdgeInterval, tipTime } from './Home'
 import type { NbaGame, NbaSide } from './types'
 
 const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1)
@@ -15,10 +15,8 @@ export function NbaPlayerRow({ p }: { p: NbaSide['players'][number] }) {
   return (
     <a className="list-link" href={href('nba', 'player', p.id)}>
       <div className="grow">
-        <div style={{ fontWeight: 600, fontSize: 14 }}>{p.name} <span className="small">{p.pos} · {p.team}</span></div>
-        <div className="small" style={{ color: 'var(--text2)' }}>{p.stat}</div>
-        <div className="small" style={{ color: 'var(--text2)' }}>{p.opp}</div>
-        <div className="small" style={{ color: 'var(--text2)' }}>Shot-mix gap: {p.gapTxt}</div>
+        <div className="t1">{p.name} <span className="small">{p.pos}</span></div>
+        <div className="t2">{p.stat}</div>
       </div>
       <Rank tier={p.gap >= 2 ? 'good' : p.gap <= -2 ? 'bad' : 'mid'} small>{signed(p.gap)}</Rank>
       <span className="chev">›</span>
@@ -45,57 +43,52 @@ export default function NbaGamePage({ id }: { id: string }) {
           <span className="small">at</span>
           <a href={href('nba', 'team', data.home)} style={{ textAlign: 'center' }}><div style={{ fontSize: 22, fontWeight: 800 }}>{data.home}</div><div className="small">{data.homeName} · {data.homeRecord}</div></a>
         </div>
-        {data.final && <p style={{ textAlign: 'center', fontWeight: 700, margin: '0 0 8px' }}>Final: {data.away} {data.final.away}–{data.final.home} {data.home} <span className="small" style={{ fontWeight: 400 }}>(stats below include this game)</span></p>}
-        <div className="chips">
-          {chips.map((c) => <span key={c.txt} className={'chip ' + c.tier}>{c.txt}</span>)}
-          {data.sides.map((x) => x.out.length > 0 && <span key={x.off} className="chip bad">{x.off}: {x.out.length} regular{x.out.length > 1 ? 's' : ''} missed last game</span>)}
-        </div>
+        {data.final && <p style={{ textAlign: 'center', fontWeight: 700, margin: '0 0 4px' }}>Final: {data.away} {data.final.away}–{data.final.home} {data.home} <span className="small" style={{ fontWeight: 400 }}>(stats include this game)</span></p>}
+
+        <section className="card hero">
+          <div className="card-head"><h2>Expected offense, pts/100 vs league</h2><InfoButton topic="nba-ratings" /></div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
+            {data.sides.map((x) => <EdgeInterval key={x.off} e={x.edge} />)}
+          </div>
+          <p className="meta" style={{ marginTop: 8 }}>
+            Band = normal noise · {chips.map((c) => c.txt).join(' · ')} · pace {data.pace.map((p) => `${p.team} ${ordinal(p.rank)}`).join(', ')} fastest
+          </p>
+        </section>
+
         <div style={{ position: 'sticky', top: 0, zIndex: 5, background: 'var(--bg)', padding: '6px 0' }}>
           <Segmented label="Which side of the ball" value={side} onChange={setPick} options={[['0', `${data.sides[0].off} offense vs ${data.sides[0].def} D`], ['1', `${data.sides[1].off} offense vs ${data.sides[1].def} D`]]} />
         </div>
-        <p className="note" style={{ marginTop: 0 }}>Colors here are from <b>{s.off}'s offense</b>'s point of view: blue = good for {s.off}.</p>
+
+        <Takeaway
+          text={<><b>{s.off}</b> offense {e.oVal} ({ordinal(e.o)}) + <b>{s.def}</b> defense {e.dVal} ({ordinal(e.d)}) + home {e.hVal}</>}
+          facts={s.facts.map((f) => f.text)}
+        >
+          <p className="meta" style={{ marginTop: 8 }}>{s.trend} {s.sos}</p>
+        </Takeaway>
 
         <section className="card">
-          <div className="card-head"><h2>Expected offense</h2><InfoButton topic="nba-ratings" /></div>
-          <div className="row" style={{ gap: 10, marginTop: 4 }}>
-            <span className={'rk ' + (e.edge > 0 ? 'good' : e.edge < 0 ? 'bad' : 'mid')} style={{ fontSize: 18 }}>{signed(e.edge)}</span>
-            <span className="grow" style={{ fontSize: 13 }}>pts/100 vs league for {s.off}, ± {e.band.toFixed(1)}{e.clear ? '' : ' · within normal noise'}</span>
+          <div className="card-head">
+            <h2>Four factors</h2>
+            <div className="row" style={{ gap: 2 }}>
+              <button className="rk sm" aria-pressed={adj} onClick={() => setAdj(!adj)} style={{ border: '1px solid var(--line2)', background: adj ? 'var(--text)' : 'transparent', color: adj ? 'var(--bg)' : 'var(--text2)', padding: '4px 10px', borderRadius: 14 }}>{adj ? 'Schedule-adj.' : 'Raw ranks'}</button>
+              <InfoButton topic="nba-factors" />
+            </div>
           </div>
-          <p className="cap" style={{ marginTop: 6 }}>{s.off} offense {e.oVal} ({ordinal(e.o)}) + {s.def} defense {e.dVal} allowed ({ordinal(e.d)}) + home court {e.hVal}. Schedule-adjusted.</p>
+          <p className="cap" style={{ marginBottom: 6 }}>{s.off} O rank v {s.def} D rank · bar leans to the edge</p>
+          {s.rows.map((r) => <RankPair key={r.id} row={r} adj={adj} n={N} />)}
         </section>
 
         <section className="card">
-          <h2>What stands out</h2>
-          <ul className="explain" style={{ marginTop: 6 }}>
-            {s.facts.map((f, i) => <li key={i}><span className="dot" /><span>{f.text}</span></li>)}
-          </ul>
-        </section>
-
-        <section className="card">
-          <div className="card-head"><h2>Four factors, head to head</h2><InfoButton topic="nba-factors" /></div>
-          <p className="cap">Left: {s.off}'s offense rank and value. Right: {s.def}'s defense rank and value allowed. 1st = best of {N}. Bar leans toward the side with the edge.</p>
-          <div className="toggle-row">
-            <span id="adj-l">Adjust rating for schedule strength</span>
-            <button className="switch" role="switch" aria-checked={adj} aria-labelledby="adj-l" onClick={() => setAdj(!adj)}><span /></button>
-          </div>
-          {s.rows.slice(0, 2).map((r) => <RankPair key={r.id} row={r} adj={adj} n={N} />)}
-          <details className="more">
-            <summary>Turnovers, rebounding, free throws</summary>
-            {s.rows.slice(2).map((r) => <RankPair key={r.id} row={r} adj={adj} n={N} />)}
-          </details>
-        </section>
-
-        <section className="card">
-          <div className="card-head"><h2>Where {s.off} shoots vs {s.def}'s defense</h2><InfoButton topic="nba-court" /></div>
-          <p className="cap">Bars: share of {s.off}'s shots from each zone. Number and color: points per shot {s.def} allows there (heavily shrunk toward league, since zone defense is noisy). <b>Blue = soft for {s.def}</b>, good for {s.off}.</p>
+          <div className="card-head"><h2>Where {s.off} shoots</h2><InfoButton topic="nba-court" /></div>
+          <p className="cap">Length = {s.off} shot share · color = pts/shot {s.def} allows</p>
+          <p className="meta" style={{ marginTop: 2 }}>Shot-mix value: {s.off} {s.shotQ.o.toFixed(3)} ({ordinal(s.shotQ.oRank)}) · {s.def} allows {s.shotQ.d.toFixed(3)} ({ordinal(s.shotQ.dRank)} best)</p>
           <ZoneBars zones={s.zones} goodWhen="high" who={s.off} shareLabel={`${s.off} shot share`} ppsLabel={`${s.def} allows`} showRank nTeams={N} rankLabel={`${s.def} defense`} />
-          <p className="note">Shot quality: {s.off}'s shot mix is worth {s.shotQ.o.toFixed(3)} pts/shot at league rates ({ordinal(s.shotQ.oRank)}); {s.def} allows a mix worth {s.shotQ.d.toFixed(3)} ({ordinal(s.shotQ.dRank)} best).</p>
         </section>
 
         {s.players.length > 0 && (
           <section className="card">
             <h2>{s.off}: biggest offensive load</h2>
-            <p className="cap">Top three by usage × minutes among players who played last game. Chip = how {s.def}'s zone defense lines up with each player's shot mix, in points per 100 of his shots vs a league-average defense.</p>
+            <p className="cap">Chip = shot-mix gap vs {s.def}, pts per 100 of his shots</p>
             {s.players.map((p) => <NbaPlayerRow key={p.id} p={p} />)}
           </section>
         )}
@@ -103,27 +96,15 @@ export default function NbaGamePage({ id }: { id: string }) {
         {s.out.length > 0 && (
           <section className="card">
             <h2>{s.off}: recently out</h2>
-            <p className="cap">Regulars (15+ min/game) missing from {s.off}'s most recent box scores. Not an injury report.</p>
+            <p className="cap">Regulars missing from the latest box scores · not an injury report</p>
             {s.out.map((p) => (
               <a key={p.id} className="list-link" href={href('nba', 'player', p.id)}>
-                <div className="grow"><div style={{ fontWeight: 600, fontSize: 14 }}>{p.name}</div><div className="small">{p.txt}</div></div>
-                <span className="chev">›</span>
+                <div className="grow"><div className="t1">{p.name}</div><div className="t2">{p.txt}</div></div>
               </a>
             ))}
           </section>
         )}
-
-        <section className="card">
-          <div className="card-head"><h2>Context</h2><InfoButton topic="nba-rest" /></div>
-          <ul className="explain" style={{ marginTop: 6 }}>
-            {data.rest.map((r) => <li key={r}><span className="dot" /><span>{r}</span></li>)}
-            <li><span className="dot" /><span>Pace: {data.pace.map((p) => `${p.team} ${p.v.toFixed(1)} possessions/48 (${ordinal(p.rank)} fastest)`).join(' · ')}</span></li>
-            <li><span className="dot" /><span>{s.trend}</span></li>
-            <li><span className="dot" /><span>{s.sos}</span></li>
-          </ul>
-          <p className="note">No injury report or pregame line in the free data. Check who's playing before reading too much into player matchups.</p>
-        </section>
-        <p className="note">Stats through {dayLabel(data.through)}. Team stats leave out garbage time (late, lopsided 4th quarters). Player stats use all minutes.</p>
+        <p className="note">Stats through {dayLabel(data.through)} · no injury feed or lines · see ⓘ</p>
       </main>
     </>
   )

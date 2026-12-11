@@ -17,7 +17,7 @@ export interface NbaGame {
   game_id: string; away: string; home: string; awayName: string; homeName: string; awayRecord: string; homeRecord: string; start: string; date: string; final: NbaFinal | null; hca: number
   sides: NbaSide[]; rest: string[]; restDays: (number | null)[]; through: string; pace: { team: string; v: number; rank: number }[]
 }
-export interface NbaChip { id: string; title: string; sub: string }
+export interface NbaChip { id: string; title: string; sub: string; rank?: number; pos?: number; lo?: string; hi?: string }
 export interface NbaEff { id: string; label: string; val: string; rank: number; tier: Tier }
 export interface NbaSched { date: string; opp: string; home: boolean; result: string | null; game_id: string; rest: number | null; oppNetRank: number }
 export interface NbaTeam {
@@ -36,7 +36,7 @@ export interface NbaPlayer {
   seriesMetrics: { id: string; label: string; unit: string; polarity: string }[]
   weeks: Record<string, number | string | null>[]; season: Record<string, number | null>; teamGames: number
   percentiles: PctRow[]; change: Change[]; missed: number; recentMin: number | null; attempts: Record<string, number>
-  log: { date: string; opp: string; home: boolean; line: string; ts: number | null; oppDefRank: number; oppTier: Tier }[]
+  log: { date: string; opp: string; home: boolean; line: string; c?: (number | string)[]; ts: number | null; oppDefRank: number; oppTier: Tier }[]
   zones: CourtZone[]
   next: { opp: string; home: boolean; game_id: string; date: string; rest: string; rows: { label: string; rank: number; val: string; tier: Tier; rankTxt: string }[] } | null
   through: string
