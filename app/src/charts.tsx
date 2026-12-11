@@ -9,7 +9,7 @@ export function RankPair({ row, adj, n = 32 }: { row: RankRow; adj: boolean; n?:
   const o = useAdj ? row.oAdj! : row.o
   const d = useAdj ? row.dAdj! : row.d
   const diff = ((d - o) / (n - 1)) * 50
-  const even = Math.abs(diff) < 6
+  const even = Math.abs(d - o) <= 5 // within 5 ranks: not a real edge
   const col = even ? 'var(--muted)' : diff > 0 ? 'var(--good)' : 'var(--bad)'
   return (
     <div className="pair">
@@ -30,7 +30,7 @@ export function RankPair({ row, adj, n = 32 }: { row: RankRow; adj: boolean; n?:
 /** Compact edge bar for game lists: offense rank vs the defense it faces, offense POV. */
 export function EdgeRow({ off, o, d, n = 32 }: { off: string; o: number; d: number; n?: number }) {
   const diff = ((d - o) / (n - 1)) * 50
-  const even = Math.abs(diff) < 6
+  const even = Math.abs(d - o) <= 5 // within 5 ranks: not a real edge
   return (
     <div className="edgerow" aria-label={`${off} offense ${ordinal(o)} vs defense ${ordinal(d)}`}>
       <b>{off}</b>
@@ -53,19 +53,19 @@ export function ResultStrip({ games, label }: { games: { key: string; res: strin
           const p = parse(x.res ?? '')
           return (
             <button key={x.key} className={p.k.toLowerCase()} aria-pressed={sel === x.key} onClick={() => setSel(sel === x.key ? null : x.key)} aria-label={label(x)}>
-              {p.mg > 0 ? '+' + p.mg : p.mg < 0 ? '−' + Math.abs(p.mg) : '0'}<span>{x.tag}</span>
+              <span className="op">{x.home ? '' : '@'}{x.opp}</span>{p.mg > 0 ? '+' + p.mg : p.mg < 0 ? '−' + Math.abs(p.mg) : '0'}<span>{x.tag}</span>
             </button>
           )
         })}
       </div>
       <div className="small" style={{ marginTop: 8, minHeight: 18 }}>
-        {g ? <>{label(g)}{g.href && <> · <a className="link" href={g.href}>{g.opp} ›</a></>}</> : <>{wins}–{games.length - wins} · number = point margin · tap a game</>}
+        {g ? <>{label(g)}{g.href && <> · <a className="link" href={g.href}>{g.opp} ›</a></>}</> : <>{wins}–{games.length - wins} · opponent, point margin, then {games[0] && /^\d+$/.test(games[0].tag) ? 'week' : 'date'} · tap a game</>}
       </div>
     </div>
   )
 }
 
-/** Point estimate with a ±band around zero. Used for expected offense vs league. */
+/** Point estimate with a ±band around zero. Used for offense-vs-defense ratings. */
 export function IntervalBar({ v, band, max = 15 }: { v: number; band: number; max?: number }) {
   const m = Math.max(max, Math.abs(v) + band + 1)
   const x = (t: number) => `${((t + m) / (2 * m)) * 100}%`
@@ -124,8 +124,8 @@ export function ZoneGrid({ zones, shareOf, verb = 'allows', invert = false }: { 
           <span className="rl" key={dl}>{dl === '0–9' ? '0–9 yds' : dl}</span>,
           ...zones.map((z, i) => ({ z, i })).filter(({ z }) => z.depthLabel === dl).map(({ z, i }) => (
             <button key={i} className="cell" onClick={() => setSel(sel === i ? null : i)} aria-pressed={sel === i}
-              aria-label={`${dl} ${z.dir}: ${ordinal(z.rank)} of 32, ${verb} ${fmt('epa', z.epa)} EPA per attempt${shareOf ? `, ${Math.round(z.share * 100)}% of ${shareOf} attempts` : ''}`}
-              style={{ background: rankBg(invert && z.rank != null ? 33 - z.rank : z.rank, z.n), border: sel === i ? '2px solid var(--text)' : '0', padding: 0, position: 'relative' }}>
+              aria-label={`${dl} ${z.dir === 'all' ? 'all directions' : z.dir}: ${ordinal(z.rank)} of 32, ${verb} ${fmt('epa', z.epa)} EPA per attempt${shareOf ? `, ${Math.round(z.share * 100)}% of ${shareOf} attempts` : ''}`}
+              style={{ background: rankBg(invert && z.rank != null ? 33 - z.rank : z.rank, z.n), border: sel === i ? '2px solid var(--text)' : '0', padding: 0, position: 'relative', gridColumn: z.dir === 'all' ? 'span 3' : undefined }}>
               <span className="num" style={{ fontSize: 16, fontWeight: 700, opacity: z.n < MIN_ZONE ? 0.6 : 1 }}>{z.n < MIN_ZONE || z.rank == null ? '—' : Math.round(z.rank)}</span>
               {shareOf && <span aria-hidden="true" style={{ position: 'absolute', left: 6, bottom: 5, height: 3, borderRadius: 2, background: 'var(--text)', opacity: 0.7, width: `calc(${Math.min(1, z.share / 0.25) * 100}% - 12px)` }} />}
             </button>
@@ -133,7 +133,7 @@ export function ZoneGrid({ zones, shareOf, verb = 'allows', invert = false }: { 
         ])}
       </div>
       <div className="small" style={{ textAlign: 'center', marginTop: 8, minHeight: 32 }}>
-        {s ? <>{s.depthLabel === 'Behind LOS' ? 'Behind the line' : s.depthLabel + ' yds'}, {s.dir}: {verb} <b className="num">{fmt('epa', s.epa)}</b> EPA/attempt · {ordinal(s.rank)} of 32 · {s.n} attempts{shareOf ? ` · ${Math.round(s.share * 100)}% of ${shareOf} attempts` : ''}</>
+        {s ? <>{s.depthLabel === 'Behind LOS' ? 'Behind the line' : s.depthLabel + ' yds'}, {s.dir === 'all' ? 'any direction' : s.dir}: {verb} <b className="num">{fmt('epa', s.epa)}</b> EPA/attempt · {ordinal(s.rank)} of 32 · {s.n} attempts{shareOf ? ` · ${Math.round(s.share * 100)}% of ${shareOf} attempts` : ''}</>
           : <>↑ downfield · number = rank{shareOf ? ` · bar = ${shareOf} share` : ''} · tap for detail</>}
       </div>
     </div>
@@ -261,13 +261,18 @@ export function LineTrend({ points, league, unit, invert, throughWeek, xLabel = 
 }
 
 export function PctBar({ pct, tier }: { pct: number | null; tier: string }) {
-  const color = tier === 'good' ? 'var(--good)' : tier === 'bad' ? 'var(--bad)' : tier === 'role' ? 'var(--role)' : tier === 'style' ? 'var(--run)' : 'var(--muted)'
+  // good/bad = solid polarity color with white label; middle = translucent grey; role/style = hatched (a role, not a grade)
+  const strong = tier === 'good' || tier === 'bad'
+  const base = tier === 'good' ? 'var(--good)' : tier === 'bad' ? 'var(--bad)' : tier === 'style' ? 'var(--run)' : tier === 'role' ? 'var(--role)' : 'var(--muted)'
+  const bg = strong ? base
+    : tier === 'role' || tier === 'style' ? `repeating-linear-gradient(135deg, color-mix(in srgb, ${base} 70%, transparent) 0 5px, color-mix(in srgb, ${base} 40%, transparent) 5px 9px)`
+    : `color-mix(in srgb, ${base} 55%, transparent)`
   const p = pct ?? 0
   return (
     <span className="pctbar">
       <span className="med" />
-      <span className="fill" style={{ width: `${p}%`, background: color, opacity: 0.85 }} />
-      {pct != null && <span className="pn" style={p > 18 ? { right: `calc(${100 - p}% + 5px)`, color: '#fff' } : { left: `calc(${p}% + 5px)` }}>{Math.round(p)}</span>}
+      <span className="fill" style={{ width: `${p}%`, background: bg, opacity: strong ? 0.85 : 1 }} />
+      {pct != null && <span className="pn" style={p > 18 ? { right: `calc(${100 - p}% + 5px)`, color: strong ? '#fff' : 'var(--text)' } : { left: `calc(${p}% + 5px)` }}>{Math.round(p)}</span>}
       {pct == null && <span className="pn" style={{ left: 6, color: 'var(--muted)', fontWeight: 500 }}>not ranked</span>}
     </span>
   )
@@ -289,7 +294,8 @@ export function ProeGrid({ cells }: { cells: { down: number; dist: string; v: nu
             const bg = v == null || n < MIN_N ? THIN : `color-mix(in srgb, var(${v >= 0 ? '--pass' : '--run'}) ${Math.round((0.12 + a * 0.6) * 100)}%, transparent)`
             return (
               <div key={`${dn}${ds}`} className="cell" style={{ background: bg, opacity: n < MIN_N ? 0.7 : 1 }} aria-label={`${ordinal(dn)} and ${ds}: ${fmt('pct', v, true)} pass rate over expected, ${n} plays`}>
-                <span className="num" style={{ fontSize: 14, fontWeight: 600 }}>{n && v != null ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v * 100)) + '%' : '—'}</span>
+                <span className="num" style={{ fontSize: 14, fontWeight: 600 }}>{n && v != null ? (() => { const w = Math.round(v * 100); return (w > 0 ? '+' : w < 0 ? '−' : '') + Math.abs(w) + '%' })() : '—'}</span>
+                <span style={{ display: 'block', fontSize: 9, color: 'var(--muted)' }}>{n} plays</span>
               </div>
             )
           }),

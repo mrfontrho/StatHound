@@ -118,7 +118,7 @@ export default function TeamPage({ abbr }: { abbr: string }) {
     <>
       <Header
         title={data.name}
-        sub={`${data.record} · through Week ${data.throughWeek}`}
+        sub={data.record}
         right={<button className="iconbtn" aria-label={followed ? 'Unfollow team' : 'Follow team'} aria-pressed={followed} onClick={() => toggle('teams', data.team)} style={{ color: followed ? 'var(--accent)' : undefined }}><Icon name="star" fill={followed} /></button>}
       />
       <main>
@@ -146,7 +146,7 @@ export default function TeamPage({ abbr }: { abbr: string }) {
           <p className="cap">How it plays: style, not good or bad</p>
           <div style={{ marginTop: 6 }}>
             {u.chips.map((c) => c.pos != null
-              ? <StyleSlider key={c.id} title={c.title} sub={c.val ?? c.sub} pos={c.pos} lo={c.lo ?? ''} hi={c.hi ?? ''} />
+              ? <StyleSlider key={c.id} title={c.title} sub={c.val ?? c.sub} pos={c.pos} lo={c.lo ?? ''} hi={c.hi ?? ''} plain={!['proe', 'opp_early_pass'].includes(c.id)} />
               : <div key={c.id} className="slider"><div><div className="t">{c.title}</div><div className="s">{c.sub}</div></div></div>)}
           </div>
         </section>
@@ -160,7 +160,7 @@ export default function TeamPage({ abbr }: { abbr: string }) {
           <>
             <section className="card">
               <div className="card-head"><h2>Pass vs run tendency</h2><InfoButton topic="proe" /></div>
-              <p className="cap">Pass rate over expected · violet = passes more, teal = runs more</p>
+              <p className="cap">Pass rate over expected · violet = passes more, teal = runs more · hatched = under 20 plays</p>
               <ProeGrid cells={data.offense.proe} />
             </section>
             <section className="card">

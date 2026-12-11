@@ -2,7 +2,7 @@ import { EdgeRow } from '../charts'
 import { useState } from 'react'
 import { href, kickoff, ordinal, useData, useFollow, useLocalFlag } from '../lib'
 import type { Meta, Week as WeekT, WeekGame } from '../types'
-import { ErrorBox, Header, Icon, InfoButton, Loading, Rank } from '../ui'
+import { ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
 
 function Spotlight({ g, kind }: { g: WeekGame; kind: 'mismatch' | 'clash' }) {
   // mismatch: the side with the largest edge; clash: the side where offense and defense are both strong
@@ -44,13 +44,15 @@ export default function WeekPage({ week }: { week?: number }) {
   const [tips, setTips] = useLocalFlag('sh-tips', true)
   const { follow } = useFollow()
   const [moreFeat, setMoreFeat] = useState(false)
+  const [byEdge, setByEdge] = useState(false)
   if (me || error) return <><Header back={false} /><main><ErrorBox msg={me || error || ''} /></main></>
   if (!meta || !data) return <><Header back={false} /><main><Loading /></main></>
   const byId = new Map(data.games.map((g) => [g.game_id, g]))
   const spot = (data.spotlight ?? [{ game_id: data.pinned, kind: 'mismatch' as const }]).filter((s) => byId.has(s.game_id))
   const spotIds = new Set(spot.map((s) => s.game_id))
   const followedTeams = data.games.filter((g) => follow.teams.includes(g.away) || follow.teams.includes(g.home))
-  const rest = data.games.filter((g) => !spotIds.has(g.game_id))
+  const edgeOf = (g: WeekGame) => Math.max(...g.edges.map((e) => e.d - e.o))
+  const rest = data.games.filter((g) => !spotIds.has(g.game_id)).sort((a, b) => (byEdge ? edgeOf(b) - edgeOf(a) : 0))
   return (
     <>
       <Header back={false} />
@@ -89,6 +91,7 @@ export default function WeekPage({ week }: { week?: number }) {
                   <div className="grow">
                     <div className="t1">{p.name} <span className="small">{p.pos} · {p.team} vs {p.oppTeam}</span></div>
                     <div className="t2">{p.stat}</div>
+                    <div className="t2 muted">{p.opp}</div>
                   </div>
                   <Rank r={p.oppRank} tier={p.oppTier} small />
                 </a>
@@ -101,9 +104,12 @@ export default function WeekPage({ week }: { week?: number }) {
         {followedTeams.length > 0 && <h2 className="section-title">Teams you follow</h2>}
         {followedTeams.length > 0 && <section className="card">{followedTeams.map((g) => <GameRow key={g.game_id} g={g} />)}</section>}
 
-        <h2 className="section-title">All games</h2>
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <h2 className="section-title">All games</h2>
+          <Segmented label="Sort games" value={byEdge ? 'e' : 'k'} onChange={(v) => setByEdge(v === 'e')} options={[['k', 'Kickoff'], ['e', 'Biggest edge']]} />
+        </div>
         <section className="card">
-          <p className="cap" style={{ marginTop: 0, marginBottom: 6 }}>Each bar: offense rank v defense rank · leans blue = edge to that offense</p>
+          <p className="cap" style={{ marginTop: 0, marginBottom: 6 }}>Each bar: offense rank v defense rank · leans blue = edge to that offense · grey = within 5 ranks</p>
           {rest.map((g) => <GameRow key={g.game_id} g={g} />)}
         </section>
       </main>

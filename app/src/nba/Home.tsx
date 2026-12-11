@@ -1,6 +1,7 @@
 import { EdgeRow, IntervalBar } from '../charts'
 import { href, ordinal, useData, useFollow, useLocalFlag } from '../lib'
-import { ErrorBox, Header, Icon, InfoButton, Loading } from '../ui'
+import { useState } from 'react'
+import { ErrorBox, Header, Icon, InfoButton, Loading, Segmented } from '../ui'
 import type { NbaDay, NbaDayGame, NbaEdge, NbaMeta } from './types'
 
 /** Today's date on this device, YYYY-MM-DD. */
@@ -18,7 +19,7 @@ export const dayLabel = (d: string, today?: string) => {
   return diff === 0 ? `Today · ${base}` : diff === 1 ? `Tomorrow · ${base}` : base
 }
 
-/** Expected offense vs league for one side, as a dot with a ±2 SE band around zero. */
+/** Offense-vs-defense rating vs league for one side, as a dot with a ±2 SE band around zero. */
 export function EdgeInterval({ e }: { e: NbaEdge }) {
   const tone = e.clear ? (e.edge > 0 ? 'good' : 'bad') : 'mid'
   return (
@@ -41,7 +42,9 @@ function Spotlight({ g, kind }: { g: NbaDayGame; kind: 'mismatch' | 'clash' }) {
       <p className="take" style={{ fontSize: 15 }}>
         {kind === 'clash'
           ? <>Strength vs strength: <b>{e.off}</b> offense ({ordinal(e.o)}) meets <b>{e.def}</b> defense ({ordinal(e.d)})</>
-          : <><b>{e.off}</b> offense ({ordinal(e.o)}) vs <b>{e.def}</b> defense ({ordinal(e.d)})</>}
+          : g.edges.some((x) => x.clear)
+            ? <><b>{e.off}</b> offense ({ordinal(e.o)}) vs <b>{e.def}</b> defense ({ordinal(e.d)})</>
+            : <>No edge clears normal noise. Closest: <b>{e.off}</b> offense ({ordinal(e.o)}) vs <b>{e.def}</b> defense ({ordinal(e.d)})</>}
       </p>
       {g.edges.map((x) => <EdgeInterval key={x.off} e={x} />)}
       <div className="meta">{tipTime(g.start)}{g.b2b.length > 0 ? ` · back-to-back: ${g.b2b.join(', ')}` : ''}</div>
@@ -74,6 +77,7 @@ export default function NbaHome({ date }: { date?: string }) {
   const { data, error } = useData<NbaDay>(day ? `nba/day/${day}.json` : null)
   const [tips, setTips] = useLocalFlag('sh-nba-tips', true)
   const { follow } = useFollow()
+  const [byEdge, setByEdge] = useState(false)
   if (me || error) return <><Header back={false} /><main><ErrorBox msg={me || error || ''} /></main></>
   if (!meta) return <><Header back={false} /><main><Loading /></main></>
   if (!day) return <><Header back={false} /><main><section className="card"><h2>No upcoming games</h2><p className="cap">The schedule has no games in the next few days.</p></section></main></>
@@ -106,7 +110,7 @@ export default function NbaHome({ date }: { date?: string }) {
           <h2 className="section-title" style={{ marginTop: 0 }}>Best edges · {dayLabel(data.date, today)}</h2>
           <InfoButton topic="nba-ratings" />
         </div>
-        <p className="note" style={{ marginTop: -6 }}>Expected pts/100 vs league · band = normal noise · grey = inside it</p>
+        <p className="note" style={{ marginTop: -6 }}>Offense vs defense, pts/100 vs league · band = normal noise · grey = inside it</p>
         {data.spotlight.length === 0 && <p className="note">All of this day's games are final.</p>}
         {data.spotlight.map((s) => byId.get(s.game_id) && <Spotlight key={s.game_id} g={byId.get(s.game_id)!} kind={s.kind} />)}
 
@@ -119,8 +123,9 @@ export default function NbaHome({ date }: { date?: string }) {
                 <div className="grow">
                   <div className="t1">{p.name} <span className="small">{p.pos} · {p.team} vs {p.oppTeam}</span></div>
                   <div className="t2">{p.stat}</div>
+                  <div className="t2 muted">{p.opp}</div>
                 </div>
-                <span className="rk sm good" title={p.gapTxt}>{signed(p.gap)}</span>
+                <span className="rk sm good" title={p.gapTxt} style={{ textAlign: 'center', lineHeight: 1.1 }}>{signed(p.gap)}<span style={{ display: 'block', fontSize: 9, fontWeight: 500 }}>pts/100</span></span>
               </a>
             ))}
           </section>
@@ -129,10 +134,13 @@ export default function NbaHome({ date }: { date?: string }) {
         {mine.length > 0 && <h2 className="section-title">Teams you follow</h2>}
         {mine.length > 0 && <section className="card">{mine.map((g) => <GameRow key={g.game_id} g={g} />)}</section>}
 
-        <h2 className="section-title">All games</h2>
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <h2 className="section-title">All games</h2>
+          <Segmented label="Sort games" value={byEdge ? 'e' : 'k'} onChange={(v) => setByEdge(v === 'e')} options={[['k', 'Tip-off'], ['e', 'Biggest edge']]} />
+        </div>
         <section className="card">
-          <p className="cap" style={{ marginTop: 0, marginBottom: 6 }}>Each bar: offense rank v defense rank · leans blue = edge to that offense</p>
-          {data.games.filter((g) => !spotIds.has(g.game_id)).map((g) => <GameRow key={g.game_id} g={g} />)}
+          <p className="cap" style={{ marginTop: 0, marginBottom: 6 }}>Each bar: offense rank v defense rank · leans blue = edge to that offense · grey = within 5 ranks</p>
+          {data.games.filter((g) => !spotIds.has(g.game_id)).sort((a, b) => (byEdge ? Math.max(...b.edges.map((e) => e.edge)) - Math.max(...a.edges.map((e) => e.edge)) : 0)).map((g) => <GameRow key={g.game_id} g={g} />)}
         </section>
         <p className="note">No pregame lines or injury feed in the free data · see ⓘ</p>
       </main>

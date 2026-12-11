@@ -3,7 +3,7 @@ export type Polarity = 'higher' | 'lower' | 'role' | 'style'
 
 export interface MetricDef { id: string; label: string; polarity: Polarity; kind: string; unit: string; definition: string; benchmark: string }
 export interface Meta {
-  season: number; throughWeek: number; upcomingWeek: number | null; weeks: number[]; generatedAt: string
+  season: number; throughWeek: number; throughLabel?: string; upcomingWeek: number | null; weeks: number[]; generatedAt: string
   metrics: MetricDef[]; teams: Record<string, string>; records: Record<string, string>
 }
 export interface Gap { label: string; oRank: number; dRank: number; metric: string; gap: number }
@@ -35,7 +35,7 @@ export interface PlayerView {
   percentiles: PctRow[]; change: Change[]
   log: { week: number; opp: string; line: string; c?: number[]; epa: number | null; oppDefRank: number; oppTier: Tier }[]; logCols?: string[]
   next: { opp: string; home: boolean; game_id: string; weekday: string; rows: { label: string; rank: number | null; rankTxt: string; tier: Tier }[] } | null
-  epaUnit: string; throughWeek: number
+  epaUnit: string; lgEpa?: number; throughWeek: number
 }
 export interface SearchIndex { players: { id: string; name: string; pos: string; team: string; vol: number }[]; teams: { id: string; name: string }[] }
 export interface TeamsTable { throughWeek: number; lgEpa: number; rows: { team: string; name: string; record: string; offEpa: number; defEpa: number; offAdj: number; defAdj: number; offSucc: number; defSucc: number; proe: number | null; rk: Record<string, number> }[] }

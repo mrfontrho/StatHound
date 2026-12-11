@@ -16,6 +16,10 @@ ADJ_METRICS = ["epa_play", "pass_epa", "rush_epa", "success"]
 
 DEPTHS = [("behind", "Behind LOS"), ("short", "0–9"), ("mid", "10–19"), ("deep", "20+")]
 DIRS = ["left", "middle", "right"]
+
+
+def dirs_for(depth: str) -> list[str]:
+    return ["all"] if depth == "deep" else DIRS
 GAPS = [("left_end", "Left end"), ("left_in", "Left gaps"), ("middle", "Middle"),
         ("right_in", "Right gaps"), ("right_end", "Right end")]
 
@@ -168,7 +172,9 @@ def proe_grid(plays: pd.DataFrame) -> pd.DataFrame:
 
 
 def pass_zones(eff: pd.DataFrame) -> pd.DataFrame:
-    att = eff[(eff["pass_attempt"] == 1) & (eff["sack"].fillna(0) == 0) & eff["depth"].notna() & eff["pass_location"].notna()]
+    att = eff[(eff["pass_attempt"] == 1) & (eff["sack"].fillna(0) == 0) & eff["depth"].notna() & eff["pass_location"].notna()].copy()
+    # deep throws are rare (~10% of attempts): pool left/middle/right into one cell so it has a usable sample
+    att.loc[att["depth"] == "deep", "pass_location"] = "all"
     lg = att.groupby(["depth", "pass_location"])["epa"].mean()
     rows = []
     for (team, dep, loc), grp in att.groupby(["defteam", "depth", "pass_location"]):

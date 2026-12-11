@@ -74,7 +74,7 @@ const BODY: Record<string, ReactNode> = {
   ),
   zones: (
     <ul className="explain">
-      <li><span className="dot" /><span>Each cell is an area of the field: <b>depth</b> (rows; top = deep) × <b>direction</b> (left, middle, right).</span></li>
+      <li><span className="dot" /><span>Each cell is an area of the field: <b>depth</b> (rows; top = deep) × <b>direction</b> (left, middle, right). Throws of 20+ yards are rare, so that top row is one cell for all directions.</span></li>
       <li><span className="dot" /><span>The big number is a <b>rank among 32 teams in that one area</b> (1st = best), based on EPA per attempt. For a defense, <b>orange = gives up a lot there; blue = shuts it down</b>. For an offense, blue = one of the best at attacking that area.</span></li>
       <li><span className="dot" /><span>Ranks are within each area, because some areas are naturally harder: screens behind the line lose EPA for almost everyone, so a −0.10 there can still rank poorly. Tap a cell for the raw EPA and sample size.</span></li>
       <li><span className="dot" /><span>The thin bar along the bottom of a cell shows <b>how often the offense throws or runs there</b> (full width = a quarter of its attempts or more). A long bar in a blue cell is where a strength meets a weakness.</span></li>
@@ -126,7 +126,7 @@ Object.assign(BODY, {
       <li><span className="dot" /><span>Net +5 is a strong team and +10 is elite. In the standings, about 3 points of net rating is worth roughly 8 wins over a full season.</span></li>
       <li><span className="dot" /><span><b>Schedule-adjusted</b> ratings account for who each team has played: a +6 against tough opponents counts more than +6 against weak ones.</span></li>
       <li><span className="dot" /><span><b>Garbage time</b> is excluded from team stats, because blowout minutes with bench players distort team strength. It starts in the 4th quarter or OT when the margin reaches 25+ with 9+ minutes left, 20+ with 6–9, 15+ with 3–6, or 10+ under 3, and stays on for the rest of the game. Player stats use all minutes.</span></li>
-      <li><span className="dot" /><span><b>Expected offense</b> on a game = the offense's schedule-adjusted rating vs league + the defense's + home court (measured from this season's games). The <b>band</b> around the dot is ± two standard errors: single games swing about 13 pts/100, so with 20–25 games played most edges are within noise. Treat it as a ranking, not a forecast.</span></li>
+      <li><span className="dot" /><span><b>Offense vs this defense</b> on a game = the offense's schedule-adjusted rating vs league + the defense's + home court (measured from this season's games). The <b>band</b> around the dot is ± two standard errors: single games swing about 13 pts/100, so with 20–25 games played most edges are within noise. It describes the two units this season; it is not a forecast. When no band clears zero, the screen says so instead of picking a winner.</span></li>
     </ul>
   ),
   'nba-factors': (

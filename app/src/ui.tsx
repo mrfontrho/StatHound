@@ -90,7 +90,7 @@ export function Header({ title, sub, back = true, right }: { title?: ReactNode; 
         <a className="iconbtn" href={league === 'nba' ? href('nba', 'search') : href('search')} aria-label="Search"><Icon name="search" /></a>
       </div>
       {!back && league === 'nfl' && meta && (
-        <div className="fresh">NFL {meta.season} · data through Week {meta.throughWeek} · updated {new Date(meta.generatedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</div>
+        <div className="fresh">NFL {meta.season} · data through {meta.throughLabel ?? `Week ${meta.throughWeek}`} · updated {new Date(meta.generatedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</div>
       )}
       {!back && league === 'nba' && nmeta && (
         <div className="fresh">NBA · games through {new Date(nmeta.through + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · updated {new Date(nmeta.generatedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</div>
@@ -179,4 +179,14 @@ export function ChipRow<T extends string>({ options, value, onChange, label }: {
 export function Loading() { return <><div className="skeleton" /><div className="skeleton" style={{ height: 220 }} /></> }
 export function ErrorBox({ msg }: { msg: string }) {
   return <div className="card"><h2>Couldn't load this</h2><p className="cap">{msg}. If you're offline, pages you've opened before still work.</p></div>
+}
+
+/** A labeled on/off switch, small enough for a card header. */
+export function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="toggle">
+      <span>{label}</span>
+      <button className="switch sm" role="switch" aria-checked={on} onClick={() => onChange(!on)}><span /></button>
+    </label>
+  )
 }

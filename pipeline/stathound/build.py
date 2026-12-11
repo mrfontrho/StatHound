@@ -33,7 +33,7 @@ GAP_PHRASE = {
     "qb_hit_rate": ("{o} protection", "{d} QB hits"), "turnover_rate": ("{o} ball security", "{d} takeaways"),
 }
 DEPTH_TXT = {"behind": "behind the line", "short": "short (0–9 yds)", "mid": "intermediate (10–19 yds)", "deep": "deep (20+ yds)"}
-DIR_TXT = {"left": "to the left", "middle": "over the middle", "right": "to the right"}
+DIR_TXT = {"left": "to the left", "middle": "over the middle", "right": "to the right", "all": ""}
 GAP_TXT = {"left_end": "outside left", "left_in": "inside left", "middle": "up the middle", "right_in": "inside right", "right_end": "outside right"}
 BANNED = ["will ", "should", "exploit", "advantage", "lock", "smash", "expect"]
 
@@ -73,8 +73,16 @@ class Builder:
         d = T.prepare(pbp)
         self.pbp, self.plays, self.eff, self.drives = d["pbp"], d["plays"], d["eff"], d["drives"]
         self.through_week = int(self.plays["week"].max())
-        upcoming = self.sched[self.sched["result"].isna() & (self.sched["week"] > self.through_week)]
-        self.upcoming_week = int(upcoming["week"].min()) if len(upcoming) else None
+        # upcoming = earliest week with any unplayed game (a Thursday game must not end the week early)
+        unplayed = self.sched[self.sched["result"].isna()]
+        self.upcoming_week = int(unplayed["week"].min()) if len(unplayed) else None
+        done = self.sched[self.sched["week"] <= self.through_week]
+        complete = [int(w) for w, g in done.groupby("week") if g["result"].notna().all()]
+        self.complete_week = max(complete) if complete else 0
+        extra = self.through_week - self.complete_week
+        self.through_label = (f"Week {self.complete_week}" if extra <= 0 else
+                              f"Week {self.complete_week} + {int(done[(done.week == self.through_week) & done.result.notna()].shape[0])} "
+                              f"game{'s' if done[(done.week == self.through_week) & done.result.notna()].shape[0] != 1 else ''} of Week {self.through_week}")
 
     # ---------- team layer ----------
     def team_layer(self):
@@ -132,7 +140,7 @@ class Builder:
             dr = dz.loc[key, "def_rank"]
             if dr >= 24:
                 cands.append((r["share"] * dr / 32,
-                              f"{o} throws {DEPTH_TXT[r['depth']]} {DIR_TXT[r['dir']]} on {r['share']*100:.0f}% of attempts. "
+                              f"{o} throws {(DEPTH_TXT[r['depth']] + ' ' + DIR_TXT[r['dir']]).strip()} on {r['share']*100:.0f}% of attempts. "
                               f"{d} allows {fmt('epa', dz.loc[key, 'epa_allowed'])} EPA per attempt there ({ordinal(dr)} of 32).", "pass_zone"))
         g = self.gaps
         og = g[(g["team"] == o) & g["share"].notna()]
@@ -181,7 +189,7 @@ class Builder:
         z = self.zones
         out = []
         for dep, lab in T.DEPTHS[::-1]:
-            for dr in T.DIRS:
+            for dr in T.dirs_for(dep):
                 dd = z[(z["team"] == d) & (z["depth"] == dep) & (z["dir"] == dr)]
                 oo = z[(z["team"] == o) & (z["depth"] == dep) & (z["dir"] == dr)]
                 if mode == "offense":
@@ -565,12 +573,17 @@ class Builder:
                     x["rankTxt"] = ordinal(x["rank"])
                 nx = {"opp": opp, "home": home, "game_id": gid, "weekday": wd, "rows": rows}
             unit = {"WR": "target", "TE": "target", "RB": "carry", "QB": "dropback"}[posn]
+            if not hasattr(self, "lg_unit_epa"):
+                ef = self.eff
+                tg = ef[(ef["pass_attempt"] == 1) & ef["receiver_player_id"].notna() & (ef["sack"].fillna(0) == 0)]
+                self.lg_unit_epa = {"dropback": float(ef[ef["pass"] == 1]["epa"].mean()),
+                                    "carry": float(ef[ef["rush"] == 1]["epa"].mean()), "target": float(tg["epa"].mean())}
             obj = {"id": pid, "name": r["name"], "pos": posn, "team": r["team"], "teamName": TEAM_NAMES.get(r["team"]),
                    "games": int(r["games"]), "qualified": bool(r["qualified"]), "nQualified": r.get("n_qualified"),
                    "minSample": f"{P.MIN_SAMPLE[posn][1]} {P.MIN_SAMPLE[posn][0]}",
                    "seriesMetrics": [{"id": m, "label": BY_ID[m].label, "unit": BY_ID[m].unit, "polarity": BY_ID[m].polarity} for m in P.SERIES_METRICS[posn]],
                    "weeks": weeks, "season": {m: r[m] for m in P.SERIES_METRICS[posn]}, "percentiles": pct, "change": change, "log": log, "logCols": LOG_COLS[posn], "next": nx, "epaUnit": unit,
-                   "throughWeek": self.through_week}
+                   "lgEpa": round(self.lg_unit_epa[unit], 3), "throughWeek": self.through_week}
             write(self.out, f"player/{pid}.json", obj)
             if r["qualified"]:
                 table.setdefault(posn, []).append({
@@ -591,6 +604,9 @@ class Builder:
         return index
 
     def run(self):
+        import shutil
+        for sub in ("week", "matchup", "team", "player"):
+            shutil.rmtree(self.out / sub, ignore_errors=True)
         self.team_layer()
         self.player_layer()
         weeks = self.build_weeks()
@@ -598,7 +614,7 @@ class Builder:
         idx = self.build_players()
         write(self.out, "search.json", {"players": idx, "teams": [{"id": t, "name": n} for t, n in TEAM_NAMES.items()]})
         write(self.out, "meta.json", {
-            "season": self.season, "throughWeek": self.through_week, "upcomingWeek": self.upcoming_week,
+            "season": self.season, "throughWeek": self.through_week, "throughLabel": self.through_label, "upcomingWeek": self.upcoming_week,
             "weeks": weeks, "generatedAt": datetime.now(timezone.utc).isoformat(timespec="minutes"),
             "metrics": as_json(), "teams": TEAM_NAMES, "records": self.records,
         })

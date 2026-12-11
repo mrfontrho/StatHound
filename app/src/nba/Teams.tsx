@@ -125,7 +125,7 @@ export default function NbaTeamPage({ abbr }: { abbr: string }) {
           <p className="cap">How it plays: style, not good or bad</p>
           <div style={{ marginTop: 6 }}>
             {u.chips.map((c) => c.pos != null
-              ? <StyleSlider key={c.id} title={c.title} sub={c.sub.split(' · ')[0]} pos={c.pos} lo={c.lo ?? ''} hi={c.hi ?? ''} plain={c.id === 'shot_quality'} />
+              ? <StyleSlider key={c.id} title={c.title} sub={c.sub.split(' · ')[0]} pos={c.pos} lo={c.lo ?? ''} hi={c.hi ?? ''} plain={!/three/.test(c.id)} />
               : <div key={c.id} className="slider"><div><div className="t">{c.title}</div><div className="s">{c.sub}</div></div></div>)}
           </div>
         </section>
@@ -179,8 +179,8 @@ export default function NbaTeamPage({ abbr }: { abbr: string }) {
           <section className="card">
             <h2>Results</h2>
             <ResultStrip
-              games={data.results.slice().reverse().map((g) => ({ key: g.game_id, res: g.result, tag: dayLabel(g.date).replace(/^\w+, /, '').replace(/^\w+ /, ''), opp: g.opp, home: g.home, href: href('nba', 'team', g.opp) }))}
-              label={(g) => `${g.home ? 'vs' : '@'} ${g.opp}: ${g.res}`}
+              games={data.results.slice().reverse().map((g) => ({ key: g.game_id, res: g.result, tag: new Date(g.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), opp: g.opp, home: g.home, href: href('nba', 'team', g.opp) }))}
+              label={(g) => `${g.tag} ${g.home ? 'vs' : '@'} ${g.opp}: ${g.res}`}
             />
           </section>
         )}

@@ -45,7 +45,7 @@ def test_weeks_and_matchups(meta):
                 for f in side["facts"]:
                     low = f["text"].lower()
                     assert not any(b in low for b in BANNED), f["text"]
-                assert len(side["zones"]) == 12
+                assert len(side["zones"]) == 10  # 3 depths x 3 directions + one pooled 20+ cell
                 assert len(side["gaps"]) == 5
 
 
@@ -119,3 +119,21 @@ def test_no_negative_zero():
     import glob
     for f in glob.glob(str(DATA / "player/*.json"))[:100]:
         assert "−0.0\"" not in open(f).read() and "−0.00\"" not in open(f).read()
+
+
+def test_upcoming_week_has_unplayed_games(meta):
+    """A Thursday game must not mark its week finished: the upcoming week still holds unplayed games."""
+    wk = meta["upcomingWeek"]
+    if wk is None:
+        pytest.skip("season over")
+    week = json.loads((DATA / "week" / f"{wk}.json").read_text())
+    assert any(not g["final"] for g in week["games"])
+    assert min(meta["weeks"]) == wk
+
+
+def test_deep_zone_pooled(meta):
+    wk = meta["upcomingWeek"] or max(meta["weeks"])
+    week = json.loads((DATA / "week" / f"{wk}.json").read_text())
+    mm = json.loads((DATA / "matchup" / f"{week['games'][0]['game_id']}.json").read_text())
+    deep = [z for z in mm["sides"][0]["zones"] if z["depth"] == "deep"]
+    assert len(deep) == 1 and deep[0]["dir"] == "all"

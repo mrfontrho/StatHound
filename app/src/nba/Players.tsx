@@ -42,7 +42,7 @@ export function NbaPlayersList() {
         {!data ? <Loading /> : (
           <section className="card" style={{ padding: '8px 10px', overflowX: 'auto' }}>
             <p className="cap" style={{ padding: '0 4px' }}>Qualified {POS_NAME[pos]} · small text = percentile · tap a header to sort</p>
-            <table className="tbl">
+            <table className="tbl roster">
               <thead><tr>
                 <th><button aria-pressed={sort === 'vol'} onClick={() => setSort('vol')}>Player{sort === 'vol' ? ' ↓' : ''}</button></th>
                 {data.cols.map((c) => <th key={c.id}><button aria-pressed={sort === c.id} onClick={() => setSort(c.id)}>{c.label}{sort === c.id ? ' ↓' : ''}</button></th>)}
@@ -50,7 +50,7 @@ export function NbaPlayersList() {
               <tbody>
                 {(all ? rows : rows.slice(0, 40)).map((r) => (
                   <tr key={r.id}>
-                    <td className="nm"><a href={href('nba', 'player', r.id)}><b>{r.name}</b><span className="sub">{r.team}{r.notable.length > 0 && <span style={{ color: 'var(--accent)' }} title={r.notable.join(', ')}> · changing</span>}</span></a></td>
+                    <td className="nm"><a href={href('nba', 'player', r.id)}><b>{r.name}</b><span className="sub">{r.team}{r.notable.length > 0 && <span className="tag" title={r.notable.join(', ')}>changing</span>}</span></a></td>
                     {data.cols.map((c) => {
                       const p = r.p[c.id]
                       const t = c.polarity === 'role' || c.polarity === 'style' ? 'role' : p == null ? 'mid' : p >= 80 ? 'good' : p <= 20 ? 'bad' : 'mid'
@@ -133,7 +133,7 @@ export default function NbaPlayerPage({ id }: { id: string }) {
             : <p className="cap">{notable.length === 0 ? 'No shift beyond normal noise' : `${notable.length} notable shift${notable.length > 1 ? 's' : ''} (bigger than normal noise)`}</p>}
           <div className="kpis" style={{ gridAutoFlow: 'row', gridTemplateColumns: 'repeat(2, minmax(0,1fr))' }}>
             {data.change.map((c) => (
-              <div key={c.metric} className="kpi" style={c.notable ? { boxShadow: 'inset 0 0 0 1px var(--accent)' } : undefined}>
+              <div key={c.metric} className="kpi" style={c.notable ? { boxShadow: 'inset 0 0 0 1px var(--text2)' } : undefined}>
                 <div className="k">{c.label}</div>
                 <div className="v" style={{ fontSize: 20 }}>{c.now}</div>
                 <div className="m">was {c.prior} · {c.delta.split(' ±')[0]}{c.notable ? ' · notable' : ''}</div>

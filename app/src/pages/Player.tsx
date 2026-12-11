@@ -36,7 +36,7 @@ export function PlayersList() {
         {!data ? <Loading /> : (
           <section className="card" style={{ padding: '8px 10px', overflowX: 'auto' }}>
             <p className="cap" style={{ padding: '0 4px' }}>Qualified {pos}s · small text = percentile · tap a header to sort</p>
-            <table className="tbl">
+            <table className="tbl roster">
               <thead><tr>
                 <th><button aria-pressed={sort === 'vol'} onClick={() => setSort('vol')}>Player{sort === 'vol' ? ' ↓' : ''}</button></th>
                 {data.cols.map((c) => <th key={c.id}><button aria-pressed={sort === c.id} onClick={() => setSort(c.id)}>{c.label}{sort === c.id ? ' ↓' : ''}</button></th>)}
@@ -44,7 +44,7 @@ export function PlayersList() {
               <tbody>
                 {(all ? rows : rows.slice(0, 40)).map((r) => (
                   <tr key={r.id}>
-                    <td className="nm"><a href={href('player', r.id)}><b>{r.name}</b><span className="sub">{r.team}{r.notable.length > 0 && <span style={{ color: 'var(--accent)' }} title={r.notable.join(', ')}> · changing</span>}</span></a></td>
+                    <td className="nm"><a href={href('player', r.id)}><b>{r.name}</b><span className="sub">{r.team}{r.notable.length > 0 && <span className="tag" title={r.notable.join(', ')}>changing</span>}</span></a></td>
                     {data.cols.map((c) => {
                       const p = r.p[c.id]
                       const t = c.polarity === 'role' || c.polarity === 'style' ? 'role' : p == null ? 'mid' : p >= 80 ? 'good' : p <= 20 ? 'bad' : 'mid'
@@ -124,7 +124,7 @@ export default function PlayerPage({ id }: { id: string }) {
             : <p className="cap">{notable.length === 0 ? 'No shift beyond normal noise' : `${notable.length} notable shift${notable.length > 1 ? 's' : ''} (bigger than normal noise)`}</p>}
           <div className="kpis" style={{ gridAutoFlow: 'row', gridTemplateColumns: 'repeat(2, minmax(0,1fr))' }}>
             {data.change.map((c) => (
-              <div key={c.metric} className="kpi" style={c.notable ? { boxShadow: 'inset 0 0 0 1px var(--accent)' } : undefined}>
+              <div key={c.metric} className="kpi" style={c.notable ? { boxShadow: 'inset 0 0 0 1px var(--text2)' } : undefined}>
                 <div className="k">{c.label}</div>
                 <div className="v" style={{ fontSize: 20 }}>{c.now}</div>
                 <div className="m">was {c.prior} · {c.delta.split(' ±')[0]}{c.notable ? ' · notable' : ''}</div>
@@ -142,7 +142,7 @@ export default function PlayerPage({ id }: { id: string }) {
 
         <section className="card" style={{ overflowX: 'auto' }}>
           <h2>Game log</h2>
-          <p className="cap">Opp rank = their pass/run defense · blue = soft</p>
+          <p className="cap">Opp rank = their pass/run defense · blue = soft · EPA colored vs league avg ({fmt('epa', data.lgEpa ?? 0)})</p>
           <table className="tbl log" style={{ marginTop: 6 }}>
             <thead><tr><th>Wk</th><th style={{ textAlign: 'left' }}>Opp</th>{(data.logCols ?? []).map((c) => <th key={c}>{c}</th>)}<th>EPA/{data.epaUnit === 'dropback' ? 'db' : data.epaUnit === 'carry' ? 'car' : 'tgt'}</th></tr></thead>
             <tbody>
@@ -151,7 +151,7 @@ export default function PlayerPage({ id }: { id: string }) {
                   <td>{l.week}</td>
                   <td style={{ textAlign: 'left' }}><b>{l.opp}</b> <span className={`rk sm ${l.oppTier}`} style={{ minWidth: 0, padding: '0 2px' }}>{l.oppDefRank ?? ''}</span></td>
                   {(l.c ?? []).map((v, k) => <td key={k}>{v}</td>)}
-                  <td style={{ fontWeight: 600, color: l.epa == null ? undefined : l.epa > 0.1 ? 'var(--good)' : l.epa < -0.1 ? 'var(--bad)' : undefined }}>{fmt('epa', l.epa)}</td>
+                  <td style={{ fontWeight: 600, color: l.epa == null ? undefined : l.epa - (data.lgEpa ?? 0) > 0.1 ? 'var(--good)' : l.epa - (data.lgEpa ?? 0) < -0.1 ? 'var(--bad)' : undefined }}>{fmt('epa', l.epa)}</td>
                 </tr>
               ))}
             </tbody>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { GapStrip, RankPair, ZoneGrid } from '../charts'
 import { href, kickoff, ordinal, useData } from '../lib'
 import type { Matchup, WatchPlayer } from '../types'
-import { ErrorBox, Header, InfoButton, Loading, Rank, Segmented, Takeaway } from '../ui'
+import { ErrorBox, Header, InfoButton, Loading, Rank, Segmented, Takeaway, Toggle } from '../ui'
 
 export function PlayerRow({ p }: { p: WatchPlayer }) {
   return (
@@ -10,6 +10,7 @@ export function PlayerRow({ p }: { p: WatchPlayer }) {
       <div className="grow">
         <div className="t1">{p.name} <span className="small">{p.pos}</span></div>
         <div className="t2">{p.stat}</div>
+        <div className="t2 muted">{p.opp}</div>
       </div>
       <Rank r={p.oppRank} tier={p.oppTier} small />
     </a>
@@ -54,19 +55,19 @@ export default function MatchupPage({ id }: { id: string }) {
           text={<><b>{s.off}</b>'s offense (<b className={tierOf(o0)}>{ordinal(o0)}</b>) meets <b>{s.def}</b>'s defense (<b className={tierOf(d0, true)}>{ordinal(d0)}</b>) in EPA per play.</>}
           kpis={[
             { k: `${s.off} offense`, v: r0.oVal, m: `${ordinal(o0)} of 32`, tone: tierOf(o0) },
-            { k: `${s.def} defense`, v: r0.dVal, m: `${ordinal(d0)} of 32`, tone: tierOf(d0, true) },
+            { k: `${s.def} D allows`, v: r0.dVal, m: `${ordinal(d0)} of 32`, tone: tierOf(d0, true) },
             ...(data.line ? [{ k: 'Line', v: <span style={{ fontSize: 15 }}>{data.line}</span> }] : []),
           ]}
-          facts={s.facts.map((f) => f.text)}
+          facts={s.facts.slice(0, 2).map((f) => f.text)}
         >
-          <p className="meta" style={{ marginTop: 10 }}>{s.trend} {s.sos}</p>
+          {(s.trend || s.sos) && <details className="form"><summary>Form &amp; schedule</summary><p className="meta">{s.trend} {s.sos}</p></details>}
         </Takeaway>
 
         <section className="card">
           <div className="card-head">
             <h2>Head to head</h2>
             <div className="row" style={{ gap: 2 }}>
-              <button className="rk sm" aria-pressed={adj} onClick={() => setAdj(!adj)} style={{ border: '1px solid var(--line2)', background: adj ? 'var(--text)' : 'transparent', color: adj ? 'var(--bg)' : 'var(--text2)', padding: '4px 10px', borderRadius: 14 }}>{adj ? 'Schedule-adj.' : 'Raw ranks'}</button>
+              <Toggle label="Schedule-adjusted" on={adj} onChange={setAdj} />
               <InfoButton topic="matchup" />
             </div>
           </div>
