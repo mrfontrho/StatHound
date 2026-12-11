@@ -13,6 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import players as P
+from . import splits as S
 from . import team_metrics as T
 from .ingest import fetch
 from .registry import BY_ID, as_json
@@ -502,6 +503,8 @@ class Builder:
             for _, g in self.sched[self.sched["week"] == self.upcoming_week].iterrows():
                 nxt[g["home_team"]] = (g["away_team"], True, g["game_id"], g["weekday"])
                 nxt[g["away_team"]] = (g["home_team"], False, g["game_id"], g["weekday"])
+        qlines, pmap = S.quarter_lines(self.plays, self.pg), S.play_map(self.plays)
+        home_of = self.plays.groupby("game_id")["home_team"].first().to_dict()
         for pid, r in self.ps.iterrows():
             posn = r["position"]
             active = (r["targets"] >= 8) or (r["carries"] >= 15) or (r["dropbacks"] >= 40)
@@ -515,6 +518,18 @@ class Builder:
                 for m in P.SERIES_METRICS[posn]:
                     row[m] = x[m]
                 weeks.append(row)
+            box, more_q, plays_out = [], [], []
+            for gi, (_, gr) in enumerate(d.iterrows()):
+                sn, ts = gr.get("offense_snaps"), gr.get("team_snaps")
+                row = [int(gr["week"]), gr["defteam"], int(home_of.get(gr["game_id"]) == gr["posteam"]),
+                       0 if pd.isna(sn) else int(sn), 0 if pd.isna(ts) else int(ts)]
+                for c in S.QCOLS[2:]:
+                    v = float(gr.get(c, 0) or 0)
+                    row.append(round(v, 2) if c.startswith("epa") or c == "cpoe_sum" else int(round(v)))
+                box.append(row)
+                more_q.append(qlines.get((pid, gr["game_id"])))
+                plays_out += [[gi, *x] for x in pmap.get((pid, gr["game_id"]), [])]
+            write(self.out, f"player/more/{pid}.json", {"q": more_q, "plays": plays_out})
             pct = []
             for m in P.POS_METRICS[posn]:
                 p = r.get(f"pct_{m}")
@@ -583,7 +598,7 @@ class Builder:
                    "minSample": f"{P.MIN_SAMPLE[posn][1]} {P.MIN_SAMPLE[posn][0]}",
                    "seriesMetrics": [{"id": m, "label": BY_ID[m].label, "unit": BY_ID[m].unit, "polarity": BY_ID[m].polarity} for m in P.SERIES_METRICS[posn]],
                    "weeks": weeks, "season": {m: r[m] for m in P.SERIES_METRICS[posn]}, "percentiles": pct, "change": change, "log": log, "logCols": LOG_COLS[posn], "next": nx, "epaUnit": unit,
-                   "lgEpa": round(self.lg_unit_epa[unit], 3), "throughWeek": self.through_week}
+                   "lgEpa": round(self.lg_unit_epa[unit], 3), "throughWeek": self.through_week, "box": box}
             write(self.out, f"player/{pid}.json", obj)
             if r["qualified"]:
                 table.setdefault(posn, []).append({

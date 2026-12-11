@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { ChangeTiles, PctBar, WeekBars } from '../charts'
+import { ChangeTiles, PctBar } from '../charts'
+import { FieldChart } from '../field'
+import { NflStatLines, type NflMore } from '../nflstats'
 import { fmt, href, ordinal, useData, useFollow } from '../lib'
 import type { PlayerTable, PlayerView, SearchIndex } from '../types'
-import { ChipRow, ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
+import { ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
 
 const POS = ['QB', 'RB', 'WR', 'TE'] as const
 
@@ -73,15 +75,10 @@ function PlayerLink({ p }: { p: SearchIndex['players'][number] }) {
 
 export default function PlayerPage({ id }: { id: string }) {
   const { data, error } = useData<PlayerView>(`player/${id}.json`)
-  const [metric, setMetric] = useState<string | null>(null)
-  const [picked, setPicked] = useState<number | null>(null)
+  const { data: more } = useData<NflMore>(`player/more/${id}.json`)
   const { follow, toggle } = useFollow()
   if (error) return <><Header title="Player" /><main><ErrorBox msg={error} /></main></>
   if (!data) return <><Header title="Player" /><main><Loading /></main></>
-  const m = data.seriesMetrics.find((x) => x.id === metric) ?? data.seriesMetrics[0]
-  const points = data.weeks.map((w) => ({ week: Number(w.week), v: (w[m.id] as number | null) ?? null, opp: String(w.opp ?? '') }))
-  const pickedWeek = picked != null ? data.weeks.find((w) => Number(w.week) === picked) : null
-  const pickedLog = picked != null ? data.log.find((l) => l.week === picked) : null
   const followed = follow.players.includes(data.id)
 
   return (
@@ -123,12 +120,15 @@ export default function PlayerPage({ id }: { id: string }) {
           <ChangeTiles change={data.change} games={data.weeks} n={4} />
         </section>
 
-        <section className="card">
-          <div className="card-head"><h2>Week by week</h2><InfoButton topic="trend" /></div>
-          <ChipRow label="Metric" value={m.id} onChange={(v) => { setMetric(v); }} options={data.seriesMetrics.map((s) => [s.id, s.label])} />
-          <WeekBars points={points} throughWeek={data.throughWeek} unit={m.unit} season={data.season[m.id] ?? null} onPick={(w) => setPicked(picked === w ? null : w)} picked={picked} />
-          {pickedWeek && <div className="small" style={{ marginTop: 6 }}>Week {picked} vs {String(pickedWeek.opp)}: <b>{fmt(m.unit, pickedWeek[m.id] as number | null)}</b> {m.label.toLowerCase()}{pickedLog ? ` · ${pickedLog.line}` : ''}</div>}
-        </section>
+        {data.box && <NflStatLines box={data.box} pos={data.pos} more={more} />}
+
+        {more && more.plays.length > 0 && (
+          <section className="card">
+            <div className="card-head"><h2>{data.pos === 'QB' ? 'Pass map' : data.pos === 'RB' ? 'Run and target map' : 'Target map'}</h2><InfoButton topic="field" /></div>
+            <p className="cap">Every {data.pos === 'QB' ? 'throw' : data.pos === 'RB' ? 'carry and target' : 'target'} by direction and depth · blue = complete or successful, orange = not · higher = farther downfield</p>
+            <FieldChart plays={more.plays} nGames={data.box?.length ?? data.games} who={data.name} pos={data.pos} />
+          </section>
+        )}
 
         <section className="card" style={{ overflowX: 'auto' }}>
           <h2>Game log</h2>

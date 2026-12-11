@@ -164,63 +164,6 @@ export function GapStrip({ gaps, shareOf, verb = 'allows', invert = false }: { g
     </div>
   )
 }
-
-/** Weekly bars + 3-game average + season line. Tap a bar to read it. */
-export function WeekBars({ points, throughWeek, unit, season, onPick, picked }: {
-  points: { week: number; v: number | null; opp?: string }[]; throughWeek: number; unit: string
-  season: number | null; onPick: (w: number) => void; picked: number | null
-}) {
-  const byWeek = new Map(points.map((p) => [p.week, p]))
-  const weeks = Array.from({ length: throughWeek }, (_, i) => i + 1)
-  const vals = points.map((p) => p.v).filter((v): v is number => v != null)
-  const lo = Math.min(0, ...vals), hi = Math.max(...vals, season ?? 0) * 1.12 || 1
-  const H = 160
-  const y = (v: number) => H - ((v - lo) / (hi - lo)) * (H - 6)
-  const zero = y(0)
-  const step = 100 / weeks.length
-  const roll: [number, number][] = []
-  weeks.forEach((w, i) => {
-    const prior = weeks.slice(0, i + 1).map((x) => byWeek.get(x)?.v).filter((v): v is number => v != null)
-    if (byWeek.get(w)?.v != null && prior.length >= 3) {
-      const last3 = prior.slice(-3)
-      roll.push([(i + 0.5) * step, y(last3.reduce((a, b) => a + b, 0) / 3)])
-    }
-  })
-  return (
-    <div>
-      <div style={{ position: 'relative', height: H, borderBottom: '1px solid var(--line2)' }}>
-        {season != null && <span className="num" style={{ position: 'absolute', right: 0, top: Math.max(0, y(season) - 16), fontSize: 10, color: 'var(--text2)', background: 'var(--card)', padding: '0 3px', borderRadius: 3, zIndex: 1 }}>season {fmt(unit, season)}</span>}
-        <span className="num" style={{ position: 'absolute', left: 0, top: 0, fontSize: 10, color: 'var(--faint)', zIndex: 1 }}>{fmt(unit, hi / 1.12)}</span>
-        {lo < 0 && <span className="num" style={{ position: 'absolute', left: 0, bottom: 2, fontSize: 10, color: 'var(--faint)', zIndex: 1 }}>{fmt(unit, lo)}</span>}
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', gap: 3 }}>
-          {weeks.map((w) => {
-            const p = byWeek.get(w)
-            const v = p?.v
-            const on = picked === w
-            const col = v == null ? 'transparent' : on ? 'var(--text2)' : 'var(--role)'
-            return (
-              <button key={w} onClick={() => v != null && onPick(w)} disabled={v == null}
-                aria-label={v == null ? `Week ${w}: no game` : `Week ${w} vs ${p?.opp}: ${fmt(unit, v)}`}
-                style={{ flex: 1, position: 'relative', border: 0, padding: 0, background: on ? 'color-mix(in srgb, var(--text) 8%, transparent)' : 'transparent', borderRadius: '4px 4px 0 0' }}>
-                {v != null && <span style={{ position: 'absolute', left: '14%', right: '14%', top: Math.min(y(v), zero), height: Math.max(Math.abs(y(v) - zero), 2), background: col, opacity: on ? 1 : 0.7, borderRadius: 3 }} />}
-              </button>
-            )
-          })}
-        </div>
-        <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: H, pointerEvents: 'none' }} aria-hidden="true">
-          {season != null && <line x1="0" x2="100" y1={y(season)} y2={y(season)} stroke="var(--muted)" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
-          {lo < 0 && <line x1="0" x2="100" y1={zero} y2={zero} stroke="var(--line2)" vectorEffect="non-scaling-stroke" />}
-          {roll.length > 1 && <path d={roll.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join(' ')} fill="none" stroke="var(--text)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />}
-        </svg>
-      </div>
-      <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>
-        {weeks.map((w) => <span key={w} className="num" style={{ flex: 1, textAlign: 'center', fontSize: 10, color: picked === w ? 'var(--text)' : 'var(--faint)' }}>{w}</span>)}
-      </div>
-      <div className="note" style={{ marginTop: 6 }}>Bars = games · line = 3-game avg · dashed = season</div>
-    </div>
-  )
-}
-
 export function LineTrend({ points, league, unit, invert, throughWeek, xLabel = 'Wk', leagueLabel = 'League avg', fill = false, neutral = false }: { points: { week: number; v: number }[]; league: number; unit: string; invert: boolean; throughWeek: number; xLabel?: string; leagueLabel?: string; fill?: boolean; neutral?: boolean }) {
   if (!points.length) return null
   const vals = points.map((p) => p.v).concat(league)

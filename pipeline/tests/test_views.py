@@ -84,7 +84,7 @@ def test_team_files(meta):
 
 def test_view_sizes(meta):
     """Phone budget: each screen's JSON stays small."""
-    for sub, limit in (("matchup", 60_000), ("team", 40_000), ("player", 25_000), ("week", 40_000)):
+    for sub, limit in (("matchup", 60_000), ("team", 40_000), ("player", 25_000), ("player/more", 40_000), ("week", 40_000)):
         for f in (DATA / sub).glob("*.json"):
             assert f.stat().st_size < limit, (f.name, f.stat().st_size)
 
@@ -137,3 +137,25 @@ def test_deep_zone_pooled(meta):
     mm = json.loads((DATA / "matchup" / f"{week['games'][0]['game_id']}.json").read_text())
     deep = [z for z in mm["sides"][0]["zones"] if z["depth"] == "deep"]
     assert len(deep) == 1 and deep[0]["dir"] == "all"
+
+
+def test_player_box_quarters_and_plays():
+    """Per-game box rows, quarter rows that sum to them, and play-map entries in range."""
+    idx = json.loads((DATA / "search.json").read_text())["players"]
+    for p in idx[:120]:
+        d = json.loads((DATA / f"player/{p['id']}.json").read_text())
+        m = json.loads((DATA / f"player/more/{p['id']}.json").read_text())
+        assert len(m["q"]) == len(d["box"])
+        wk = [b[0] for b in d["box"]]
+        assert wk == sorted(wk)
+        for b, q in zip(d["box"], m["q"]):
+            assert len(b) == 29
+            assert b[6] <= b[5] and b[18] <= b[17]  # completions <= attempts, catches <= targets
+            if q is not None:
+                assert 4 <= len(q) <= 5
+                for i in (5, 7, 13, 14, 17, 19, 23, 24):
+                    assert abs(sum(r[i - 3] for r in q) - b[i]) < 0.51, (p["id"], i)
+        for x in m["plays"]:
+            gi, kind, lane, yds = x[:4]
+            assert 0 <= gi < len(d["box"]) and kind in (0, 1) and -10 <= yds <= 50
+            assert 0 <= lane <= (2 if kind == 0 else 6)

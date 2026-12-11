@@ -91,7 +91,7 @@ function CourtLines() {
 }
 
 type ShotRange = '10' | '20' | 'all'
-const SHOT_PARTS: [string, string, (p: number) => boolean][] = [
+export const SHOT_PARTS: [string, string, (p: number) => boolean][] = [
   ['G', 'Game', () => true], ['1H', '1st half', (p) => p <= 2], ['2H', '2nd half', (p) => p >= 3],
   ['Q1', 'Q1', (p) => p === 1], ['Q2', 'Q2', (p) => p === 2], ['Q3', 'Q3', (p) => p === 3], ['Q4', 'Q4', (p) => p === 4],
 ]

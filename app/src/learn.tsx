@@ -9,6 +9,8 @@ export const TOPICS: { id: string; title: string; blurb: string }[] = [
   { id: 'change', title: "What's changing", blurb: 'How recent trends are flagged' },
   { id: 'epa', title: 'What is EPA?', blurb: 'The core efficiency stat, with benchmarks' },
   { id: 'proe', title: 'Pass rate over expected', blurb: 'Measuring play-calling style' },
+  { id: 'statlines', title: 'Stat lines, combos and splits', blurb: 'Any box-score stat, game by game, by half or quarter' },
+  { id: 'field', title: 'Pass, target and run maps', blurb: 'Where a player’s plays went, and how they turned out' },
 ]
 
 export const NBA_TOPICS: { id: string; title: string; blurb: string }[] = [
@@ -136,6 +138,26 @@ Object.assign(BODY, {
       <li><span className="dot" /><span>Shooting matters most, then turnovers, then rebounding, then free throws.</span></li>
       <li><span className="dot" /><span>Every factor has a defensive mirror: opponents' eFG%, turnovers forced, opponents' offensive rebounds, opponents' free-throw rate.</span></li>
       <li><span className="dot" /><span>On a game screen each row puts an offense's factor next to the same factor for the defense it faces. Colors follow the offense's point of view.</span></li>
+    </ul>
+  ),
+  statlines: (
+    <ul className="explain">
+      <li><span className="dot" /><span>Pick any box-score stat (yards, catches, targets, attempts, TDs, interceptions, sacks), a <b>combo</b> (e.g. rushing + receiving yards, pass + rush yards, carries + targets) or a <b>rate</b> (yards per carry or target, catch rate, completion %, aDOT, EPA per play, target, air-yards, rush and snap share).</span></li>
+      <li><span className="dot" /><span><b>Part</b> narrows everything to a half or a quarter, built from the play-by-play. The 2nd half includes overtime; Q4 does not. Snap share is whole-game only (snap counts aren't split by quarter). Target and rush share in a quarter are shares of the team's targets or carries in that quarter.</span></li>
+      <li><span className="dot" /><span>Rates are <b>totals over the games</b> (all his yards ÷ all his carries), not an average of game rates, so one 2-carry game can't swing them.</span></li>
+      <li><span className="dot" /><span>Season, last 8 and last 4 are per-game averages over the games he played (byes and missed games are skipped). <b>Total</b> adds them all up.</span></li>
+      <li><span className="dot" /><span>Pick a number with − and + (yards move in 5s; it starts just off his season average so a game can't tie it). <b>Filled bars reached it</b>, outlined bars fell short, and the count shows how often. It's a record of past games, not a forecast.</span></li>
+      <li><span className="dot" /><span>Bars are grey on purpose: volume isn't a grade. EPA and CPOE bars can go below zero; the thin line marks zero. Tap a bar for that game's full line.</span></li>
+      <li><span className="dot" /><span>Counts follow the play-by-play: sack yards aren't passing yards, and kneel-downs and spikes are left out, so totals can differ by a few yards from official box scores.</span></li>
+    </ul>
+  ),
+  field: (
+    <ul className="explain">
+      <li><span className="dot" /><span><b>Pass and target maps</b>: each throw sits in the direction it went (left, middle, right, as charted from the offense's view) and as high as its <b>air yards</b>, how far past the line of scrimmage the ball was caught or should have been. It's where the ball went, not yards after the catch.</span></li>
+      <li><span className="dot" /><span><b>Blue dot = complete</b> (or caught), <b>orange × = incomplete</b>, <b>orange square = interception</b>, ring = touchdown. The shaded band is 20+ air yards (deep).</span></li>
+      <li><span className="dot" /><span><b>Run maps</b>: each carry sits in the gap it was charted to (end, tackle, guard or middle, left to right) and as high as the yards gained. <b>Blue = a successful run</b>: positive EPA, so it left the offense better off than before the snap (a 3-yard run on 3rd and 2 counts, on 3rd and 8 it doesn't). Runs past 30 yards sit at the top edge.</span></li>
+      <li><span className="dot" /><span>The boxes under the map count plays in each lane and the share that were complete or successful. Lanes and gaps are charted by scorers, so treat close calls (guard vs tackle) loosely.</span></li>
+      <li><span className="dot" /><span>Filter by recent games and by half or quarter. Plays charted with no direction (throwaways, some trick plays) are left out.</span></li>
     </ul>
   ),
   'nba-combos': (

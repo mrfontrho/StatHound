@@ -36,6 +36,8 @@ export interface PlayerView {
   log: { week: number; opp: string; line: string; c?: number[]; epa: number | null; oppDefRank: number; oppTier: Tier }[]; logCols?: string[]
   next: { opp: string; home: boolean; game_id: string; weekday: string; rows: { label: string; rank: number | null; rankTxt: string; tier: Tier }[] } | null
   epaUnit: string; lgEpa?: number; throughWeek: number
+  /** every game, oldest first: see nflstats.tsx for the columns */
+  box?: (string | number)[][]
 }
 export interface SearchIndex { players: { id: string; name: string; pos: string; team: string; vol: number }[]; teams: { id: string; name: string }[] }
 export interface TeamsTable { throughWeek: number; lgEpa: number; rows: { team: string; name: string; record: string; offEpa: number; defEpa: number; offAdj: number; defAdj: number; offSucc: number; defSucc: number; proe: number | null; rk: Record<string, number> }[] }

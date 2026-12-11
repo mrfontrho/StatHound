@@ -62,7 +62,7 @@ def player_frames(plays: pd.DataFrame, roster: pd.DataFrame, snaps: pd.DataFrame
     qb = db.groupby(["game_id", "posteam", "week", "defteam", "qb_id"]).agg(
         dropbacks=("play_id", "size"), epa_db=("epa", "sum"), sacks=("sack", "sum"), succ_db=("success", "sum")).reset_index().rename(columns={"qb_id": "pid"})
     qa = att.groupby(["game_id", "qb_id"]).agg(cpoe_sum=("cpoe", "sum"), cpoe_n=("cpoe", "count"),
-                                              air_q=("air_yards", "sum"), att=("play_id", "size"),
+                                              air_q=("air_yards", "sum"), att=("play_id", "size"), comp=("complete_pass", "sum"),
                                               pass_yds=("passing_yards", "sum"), pass_td=("pass_touchdown", "sum"),
                                               ints=("interception", "sum")).reset_index().rename(columns={"qb_id": "pid"})
     qb = qb.merge(qa, on=["game_id", "pid"], how="left")
