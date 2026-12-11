@@ -35,7 +35,7 @@ def player_frames(plays: pd.DataFrame, roster: pd.DataFrame, snaps: pd.DataFrame
     p = plays  # all plays (kneels/spikes already removed); garbage time included for player stats
     tg = p[(p["pass_attempt"] == 1) & p["receiver_player_id"].notna() & (p["sack"].fillna(0) == 0)].copy()
     tg["rz"] = (tg["yardline_100"] <= 20).astype(int)
-    car = p[(p["rush"] == 1) & p["rusher_player_id"].notna()].copy()
+    car = p[((p["rush"] == 1) | (p["qb_scramble"].fillna(0) == 1)) & p["rusher_player_id"].notna()].copy()
     car["rz"] = (car["yardline_100"] <= 20).astype(int)
     db = p[p["is_db"]].copy()
     db["qb_id"] = db["passer_player_id"].fillna(db["rusher_player_id"])

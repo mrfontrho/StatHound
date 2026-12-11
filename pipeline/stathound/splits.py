@@ -23,9 +23,10 @@ PASS_LANE = {"left": 0, "middle": 1, "right": 2}
 
 def _frames(plays: pd.DataFrame):
     p = plays.copy()
-    p["qtr"] = p["qtr"].fillna(1).astype(int).clip(upper=5)
+    assert p["qtr"].notna().all(), "plays with no quarter"
+    p["qtr"] = p["qtr"].astype(int).clip(upper=5)
     tg = p[(p["pass_attempt"] == 1) & p["receiver_player_id"].notna() & (p["sack"].fillna(0) == 0)]
-    car = p[(p["rush"] == 1) & p["rusher_player_id"].notna()]
+    car = p[((p["rush"] == 1) | (p["qb_scramble"].fillna(0) == 1)) & p["rusher_player_id"].notna()]
     db = p[p["is_db"]].copy()
     db["qb_id"] = db["passer_player_id"].fillna(db["rusher_player_id"])
     db = db[db["qb_id"].notna()]

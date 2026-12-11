@@ -8,6 +8,8 @@ export interface NflMore { q: (number[][] | null)[]; plays: number[][] }
 
 type Defs = Record<string, StatDef>
 const Y = { step: 5 } // yardage lines move in 5s
+// a per-game rate on a handful of plays is noise: those games are stubs on the chart and left out of counts
+const A10 = { minDen: 10, minLabel: '10 attempts' }, C5 = { minDen: 5, minLabel: '5 carries' }, T3 = { minDen: 3, minLabel: '3 targets' }
 const RUSH: Defs = {
   'Rush yds': { label: 'Rushing yards', num: c(14), ...Y }, Car: { label: 'Carries', num: c(13) }, 'Rush TD': { label: 'Rushing TDs', num: c(15) },
 }
@@ -24,12 +26,12 @@ const QB: [string, Defs][] = [
   ['Run', RUSH],
   ['Combo', { 'Pass+rush yds': { label: 'Passing + rushing yards', num: c(7, 14), step: 10 }, 'Pass+rush TD': { label: 'Passing + rushing TDs', num: c(8, 15) } }],
   ['Rate', {
-    'Cmp%': { label: 'Completion %', num: c(6), den: c(5), pct: true },
-    'Y/A': { label: 'Yards per attempt', num: c(7), den: c(5) },
-    'EPA/db': { label: 'EPA per dropback', num: c(12), den: c(11), digits: 2, step: 0.05, signed: true },
-    'Sack%': { label: 'Sack rate (sacks per dropback)', num: c(10), den: c(11), pct: true },
-    aDOT: { label: 'Average depth of throw (air yards per attempt)', num: c(26), den: c(5) },
-    CPOE: { label: 'Completion % over expected (pts)', num: c(27), den: c(28), signed: true },
+    'Cmp%': { label: 'Completion %', num: c(6), den: c(5), pct: true, ...A10 },
+    'Y/A': { label: 'Yards per attempt', num: c(7), den: c(5), ...A10 },
+    'EPA/db': { label: 'EPA per dropback', num: c(12), den: c(11), digits: 2, step: 0.05, signed: true, minDen: 10, minLabel: '10 dropbacks' },
+    'Sack%': { label: 'Sack rate (sacks per dropback)', num: c(10), den: c(11), pct: true, minDen: 10, minLabel: '10 dropbacks' },
+    aDOT: { label: 'Average depth of throw (air yards per attempt)', num: c(26), den: c(5), ...A10 },
+    CPOE: { label: 'Completion % over expected (pts)', num: c(27), den: c(28), signed: true, minDen: 10, minLabel: '10 attempts' },
   }],
 ]
 const RB: [string, Defs][] = [
@@ -37,8 +39,8 @@ const RB: [string, Defs][] = [
   ['Combo', { 'Rush+rec yds': { label: 'Rushing + receiving yards', num: c(14, 19), ...Y }, Touches: { label: 'Carries + receptions', num: c(13, 18) },
     'Car+tgt': { label: 'Carries + targets (opportunities)', num: c(13, 17) }, TDs: { label: 'Rushing + receiving TDs', num: c(15, 20) } }],
   ['Rate', {
-    YPC: { label: 'Yards per carry', num: c(14), den: c(13) },
-    'EPA/car': { label: 'EPA per carry', num: c(16), den: c(13), digits: 2, step: 0.05, signed: true },
+    YPC: { label: 'Yards per carry', num: c(14), den: c(13), ...C5 },
+    'EPA/car': { label: 'EPA per carry', num: c(16), den: c(13), digits: 2, step: 0.05, signed: true, ...C5 },
     'Rush%': { label: 'Rush share (of team carries)', num: c(13), den: c(24), pct: true, step: 5 },
     'Tgt%': TGT_SHARE, 'Snap%': SNAP,
   }],
@@ -48,11 +50,11 @@ const WR: [string, Defs][] = [
   ['Combo', { 'Rec+rush yds': { label: 'Receiving + rushing yards', num: c(19, 14), ...Y }, TDs: { label: 'Receiving + rushing TDs', num: c(20, 15) },
     'Rush yds': RUSH['Rush yds'] }],
   ['Rate', {
-    'Catch%': { label: 'Catch rate (receptions per target)', num: c(18), den: c(17), pct: true },
-    'Y/rec': { label: 'Yards per reception', num: c(19), den: c(18) },
-    'Y/tgt': { label: 'Yards per target', num: c(19), den: c(17) },
-    aDOT: { label: 'Average depth of target', num: c(21), den: c(17) },
-    'EPA/tgt': { label: 'EPA per target', num: c(22), den: c(17), digits: 2, step: 0.05, signed: true },
+    'Catch%': { label: 'Catch rate (receptions per target)', num: c(18), den: c(17), pct: true, ...T3 },
+    'Y/rec': { label: 'Yards per reception', num: c(19), den: c(18), minDen: 2, minLabel: '2 catches' },
+    'Y/tgt': { label: 'Yards per target', num: c(19), den: c(17), ...T3 },
+    aDOT: { label: 'Average depth of target', num: c(21), den: c(17), ...T3 },
+    'EPA/tgt': { label: 'EPA per target', num: c(22), den: c(17), digits: 2, step: 0.05, signed: true, ...T3 },
     'Tgt%': TGT_SHARE,
     'Air%': { label: 'Air-yards share (of team air yards)', num: c(21), den: c(25), pct: true, step: 5 },
     'Snap%': SNAP,
@@ -60,13 +62,14 @@ const WR: [string, Defs][] = [
 ]
 
 const n = (b: BoxRow, k: number) => Number(b[k] ?? 0)
+const m = (v: number) => String(v).replace('-', '−')
 function detail(pos: string) {
   return (b: BoxRow) => {
     const out: string[] = []
     if (n(b, 4)) out.push(`${Math.round((n(b, 3) / n(b, 4)) * 100)}% snaps`)
-    if (pos === 'QB' || n(b, 5)) out.push(`${n(b, 6)}/${n(b, 5)} ${n(b, 7)} yds`, `${n(b, 8)} TD`, `${n(b, 9)} INT`, `${n(b, 10)} sk`)
-    if (n(b, 13)) out.push(`${n(b, 13)} car ${n(b, 14)} yds` + (n(b, 15) ? ` ${n(b, 15)} TD` : ''))
-    if (pos !== 'QB' || n(b, 17)) out.push(`${n(b, 18)}/${n(b, 17)} tgt ${n(b, 19)} yds` + (n(b, 20) ? ` ${n(b, 20)} TD` : ''))
+    if (pos === 'QB' || n(b, 5)) out.push(`${n(b, 6)}/${n(b, 5)} ${m(n(b, 7))} yds`, `${n(b, 8)} TD`, `${n(b, 9)} INT`, `${n(b, 10)} sk`)
+    if (n(b, 13)) out.push(`${n(b, 13)} car ${m(n(b, 14))} yds` + (n(b, 15) ? ` ${n(b, 15)} TD` : ''))
+    if (pos !== 'QB' || n(b, 17)) out.push(`${n(b, 18)}/${n(b, 17)} tgt ${m(n(b, 19))} yds` + (n(b, 20) ? ` ${n(b, 20)} TD` : ''))
     return out
   }
 }
@@ -76,7 +79,7 @@ function config(pos: string): StatLinesConfig {
   return {
     groups, defaultStat: pos === 'QB' ? 'Pass yds' : pos === 'RB' ? 'Rush+rec yds' : 'Rec yds', topic: 'statlines',
     windows: [8, 4], ranges: [['8', 'Last 8'], ['all', 'Season']], defaultRange: 'all', unit: 'games',
-    when: (b) => `Wk ${b[0]}`,
+    when: (b) => `Wk ${b[0]}`, slot: (b) => Number(b[0]),
     detail: detail(pos),
     footer: (rows, whole) => {
       const r = rows.slice(-8), sn = r.reduce((s, b) => s + n(b, 3), 0), ts = r.reduce((s, b) => s + n(b, 4), 0)

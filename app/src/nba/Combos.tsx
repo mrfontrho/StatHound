@@ -19,13 +19,13 @@ const COMBOS: Record<string, Def> = {
   RA: { label: 'Reb + Ast', num: c(5, 6) }, 'STL+BLK': { label: 'Steals + Blocks', num: c(13, 14) },
 }
 const RATES: Record<string, Def> = {
-  'TS%': { label: 'True shooting %', num: c(4), den: [[10, 2], [12, 0.88]], pct: true },
-  'FG%': { label: 'Field-goal %', num: c(9), den: c(10), pct: true },
-  '3P%': { label: '3-point %', num: c(7), den: c(8), pct: true },
-  'FT%': { label: 'Free-throw %', num: c(11), den: c(12), pct: true },
+  'TS%': { label: 'True shooting %', num: c(4), den: [[10, 2], [12, 0.88]], pct: true, minDen: 10, minLabel: '5 shots' },
+  'FG%': { label: 'Field-goal %', num: c(9), den: c(10), pct: true, minDen: 5, minLabel: '5 shots' },
+  '3P%': { label: '3-point %', num: c(7), den: c(8), pct: true, minDen: 3, minLabel: '3 attempts' },
+  'FT%': { label: 'Free-throw %', num: c(11), den: c(12), pct: true, minDen: 2, minLabel: '2 attempts' },
   'USG%': { label: 'Usage rate', num: c(16), den: c(17), pct: true, fullGame: true },
-  'PTS/36': { label: 'Points per 36 minutes', num: [[4, 36]], den: c(3) },
-  '3PA/36': { label: '3-point attempts per 36', num: [[8, 36]], den: c(3) },
+  'PTS/36': { label: 'Points per 36 minutes', num: [[4, 36]], den: c(3), minDen: 6, minLabel: '6 minutes' },
+  '3PA/36': { label: '3-point attempts per 36', num: [[8, 36]], den: c(3), minDen: 6, minLabel: '6 minutes' },
 }
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
@@ -36,7 +36,7 @@ const NBA: StatLinesConfig = {
   windows: [10, 5], ranges: [['10', 'Last 10'], ['20', 'Last 20'], ['all', 'Season']], defaultRange: '20', unit: 'games',
   when: (b) => short(b[0]),
   detail: (p) => [`${p[3]} min`, `${p[4]} pts`, `${p[5]} reb`, `${p[6]} ast`, `${p[13] ?? 0} stl`, `${p[14] ?? 0} blk`, `${p[15] ?? 0} tov`,
-    `${p[9] ?? '–'}-${p[10] ?? '–'} FG`, `${p[7] ?? '–'}-${p[8] ?? '–'} 3P`, `${p[11] ?? '–'}-${p[12] ?? '–'} FT`],
+    `${p[9] ?? '–'}-${p[10] ?? '–'} FG`, `${p[7] ?? '–'}-${p[8] ?? '–'} 3P`, `${p[11] ?? '–'}-${p[12] ?? '–'} FT`].map((t) => t.replace('-', '\u2011')),
   footer: (rows, whole, inPart) => ` · Minutes${whole ? '' : ` ${inPart}`}, last 10: ${avg(rows.slice(-10).map((b) => Number(b[3]))).toFixed(1)}`,
 }
 

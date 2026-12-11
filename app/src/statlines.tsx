@@ -14,6 +14,8 @@ export interface StatDef {
   digits?: number; step?: number
   /** a signed rate (EPA, CPOE): the "reached" number can be below zero */
   signed?: boolean
+  /** a rate needs this much denominator in a game (e.g. 5 carries) to count as a game bar */
+  minDen?: number; minLabel?: string
 }
 export const cols = (...k: number[]): Part[] => k.map((x) => [x, 1])
 
@@ -33,6 +35,8 @@ export interface StatLinesConfig {
   /** footer context, e.g. minutes or snap share over the first window */
   footer: (rows: BoxRow[], whole: boolean, part: string) => string
   unit: string // "games"
+  /** NFL: the week of a game, so byes and missed games leave a gap on the axis */
+  slot?: (b: BoxRow) => number
 }
 
 export const SPLITS: [string, string, (n: number) => number[]][] = [
@@ -51,14 +55,16 @@ export function value(d: StatDef, rows: BoxRow[], perGame = true): number | null
   const den = sumParts(rows, d.den)
   return den > 0 ? (num / den) * (d.scale ?? 1) * (d.pct ? 100 : 1) : null
 }
-const minus = (s: string) => s.replace('-', '−')
+export const minus = (s: string) => s.replace(/-/g, '−')
 const show = (d: StatDef, v: number | null, digits = 1) => (v == null ? '—' : minus(d.pct ? `${v.toFixed(digits)}%` : v.toFixed(digits)))
 
 /** Any box-score stat, combo or rate, for the whole game or one half or quarter:
  *  averages, a game-by-game bar chart and how often a chosen number was reached. */
 export function StatLines({ box, q, cfg }: { box: BoxRow[]; q: (number[][] | null)[] | null; cfg: StatLinesConfig }) {
   const STATS: Record<string, StatDef> = Object.assign({}, ...cfg.groups.map((g) => g[1]))
+  const groupOf = (k: string) => (cfg.groups.find((g) => k in g[1]) ?? cfg.groups[0])[0]
   const [stat, setStat] = useState(cfg.defaultStat)
+  const [group, setGroup] = useState(groupOf(cfg.defaultStat))
   const [split, setSplit] = useState('G')
   const [range, setRange] = useState(cfg.defaultRange)
   const [lines, setLines] = useState<Record<string, number>>({})
@@ -76,9 +82,16 @@ export function StatLines({ box, q, cfg }: { box: BoxRow[]; q: (number[][] | nul
     return [[b[0], b[1], b[2], ...tot.map((x) => Math.round(x * 100) / 100)]]
   })
   const pickStat = (s: string) => { setStat(s); setPicked(null) }
-  const pickSplit = (s: string) => { setSplit(s); setPicked(null); if (s !== 'G' && STATS[stat]?.fullGame) setStat(cfg.defaultStat) }
+  const pickGroup = (g: string) => {
+    setGroup(g)
+    const defs = cfg.groups.find((x) => x[0] === g)?.[1] ?? {}
+    if (!(stat in defs)) pickStat(Object.keys(defs).find((k) => split === 'G' || !defs[k].fullGame) ?? stat)
+  }
+  const pickSplit = (s: string) => { setSplit(s); setPicked(null); if (s !== 'G' && STATS[stat]?.fullGame) { setStat(cfg.defaultStat); setGroup(groupOf(cfg.defaultStat)) } }
 
-  const per = (b: BoxRow) => value(d, [b])
+  // a game whose rate rests on too few plays (2 carries) is shown as a stub and left out of counts and the high/low
+  const thin = (b: BoxRow) => !!(d.den && d.minDen && sumParts([b], d.den) < d.minDen)
+  const per = (b: BoxRow) => (thin(b) ? null : value(d, [b]))
   const all = rows.map(per)
   const valid = all.filter((v): v is number => v != null)
   const season = value(d, rows) ?? 0
@@ -86,14 +99,20 @@ export function StatLines({ box, q, cfg }: { box: BoxRow[]; q: (number[][] | nul
   const step = d.step ?? (d.pct ? 1 : 0.5)
   const dec = (String(step).split('.')[1] ?? '').length
   const snap = (v: number) => Number((Math.round(v / step) * step).toFixed(dec))
-  // default number: the season figure, nudged half a step off so a game can't land exactly on it
+  // counts start half a unit above the season average and keep that .5 as they move, so a game can never tie the number
   const line = lines[stat + split] ?? (d.den ? snap(season) : Math.floor(season) + 0.5)
   const lineStr = minus(line.toFixed(Math.max(dec, Number.isInteger(line) ? 0 : 1)))
-  const setLine = (v: number) => setLines({ ...lines, [stat + split]: d.signed ? snap(v) : Math.max(step, snap(v)) })
+  const setLine = (v: number) => setLines({ ...lines, [stat + split]: d.den ? (d.signed ? snap(v) : Math.max(step, snap(v))) : Math.max(0.5, v) })
   const [w1, w2] = cfg.windows
   const n = range === 'all' ? rows.length : Math.min(Number(range), rows.length)
   const shown = rows.slice(-n)
-  const sv = shown.map(per)
+  // chart cells: one per game, plus empty slots for weeks without a game (NFL)
+  const cells: (BoxRow | null)[] = []
+  shown.forEach((b, i) => {
+    if (cfg.slot && i > 0) for (let k = cfg.slot(shown[i - 1]) + 1; k < cfg.slot(b); k++) cells.push(null)
+    cells.push(b)
+  })
+  const sv = cells.map((b) => (b ? per(b) : null))
   const over = (xs: (number | null)[]) => xs.filter((v) => v != null && v >= line).length
   const counted = (xs: (number | null)[]) => xs.filter((v) => v != null).length
   const hi = Math.max(...sv.map((v) => v ?? 0), line, season, 0)
@@ -102,30 +121,28 @@ export function StatLines({ box, q, cfg }: { box: BoxRow[]; q: (number[][] | nul
   const H = 150
   const y = (v: number) => H - ((v - lo) / span) * H
   const y0 = y(0)
-  const p = picked != null && picked < shown.length ? shown[picked] : null
+  const showSeason = Math.abs(season - line) > span * 0.03
+  const pb = picked != null ? cells[picked] ?? null : null
   const home = rows.filter((b) => Number(b[2]) === 1), away = rows.filter((b) => Number(b[2]) === 0)
   const inPart = periods[1].startsWith('Q') ? `in ${periods[1]}` : `in the ${periods[1]}`
-  const splitName = periods[1] === 'Game' ? 'per game' : inPart
   const fmtV = (v: number | null) => (v == null ? '—' : d.den ? show(d, v, d.pct ? 0 : digits) : minus(String(Math.round(v * 10) / 10)))
   const lineTxt = d.pct ? `${lineStr}%` : lineStr
   const avgWord = d.den ? 'overall' : 'avg'
+  const nThin = rows.filter(thin).length
+  const groupDefs = cfg.groups.find((g) => g[0] === group)?.[1] ?? {}
 
   return (
     <section className="card">
       <div className="card-head"><h2>Stat lines</h2><InfoButton topic={cfg.topic} /></div>
       <div className="statpick">
-        {cfg.groups.map(([label, defs]) => (
-          <span key={label} style={{ display: 'contents' }}>
-            <span className="small">{label}</span>
-            <ChipRow label={label} value={stat} onChange={pickStat} options={Object.keys(defs).filter((k) => split === 'G' || !defs[k].fullGame).map((k) => [k, k])} />
-          </span>
-        ))}
-        <span className="small">Part</span>
-        <ChipRow label="Game or part of game" value={split} onChange={pickSplit} options={(q ? SPLITS : SPLITS.slice(0, 1)).map((s) => [s[0], s[1]])} />
+        <ChipRow label="Kind of stat" value={group} onChange={pickGroup} options={cfg.groups.map((g) => [g[0], g[0]])} />
+        <ChipRow label={`${group} stats`} value={stat} onChange={pickStat} options={Object.keys(groupDefs).filter((k) => split === 'G' || !groupDefs[k].fullGame).map((k) => [k, k])} />
+        {q && <div className="partseg"><Segmented label="Game or part of game" value={split} onChange={pickSplit} options={SPLITS.map((s) => [s[0], s[0] === 'G' ? 'Game' : s[0]])} /></div>}
       </div>
       <p className="cap" style={{ marginTop: 6 }}>
-        {d.label} {splitName} · {rows.length} {cfg.unit}{d.den ? ' · rates are totals over the games, not an average of games' : ''}
-        {split === '2H' ? ' · 2nd half includes overtime' : ''}{split !== 'G' && rows.length < box.length ? ` · ${box.length - rows.length} without play-by-play` : ''}
+        {d.label} · {split === 'G' ? 'per game' : periods[1] + (split === '2H' ? ' (incl. OT)' : '')} · {rows.length} {cfg.unit}
+        {split !== 'G' && rows.length < box.length ? ` · ${box.length - rows.length} without play-by-play` : ''}
+        {nThin > 0 ? ` · ${nThin} with under ${d.minLabel} not charted` : ''}
       </p>
 
       <div className="kpis">
@@ -133,12 +150,12 @@ export function StatLines({ box, q, cfg }: { box: BoxRow[]; q: (number[][] | nul
         <div className="kpi"><div className="k">Last {w1}</div><div className="v">{show(d, value(d, rows.slice(-w1)), digits)}</div><div className="m">{avgWord}</div></div>
         <div className="kpi"><div className="k">Last {w2}</div><div className="v">{show(d, value(d, rows.slice(-w2)), digits)}</div><div className="m">{avgWord}</div></div>
         {d.den
-          ? <div className="kpi"><div className="k">Range</div><div className="v">{valid.length ? fmtV(Math.max(...valid)) : '—'}</div><div className="m">best · worst {valid.length ? fmtV(Math.min(...valid)) : '—'}</div></div>
-          : <div className="kpi"><div className="k">Total</div><div className="v">{Math.round(value(d, rows, false) ?? 0)}</div><div className="m">hi {fmtV(Math.max(...valid))} · lo {fmtV(Math.min(...valid))}</div></div>}
+          ? <div className="kpi"><div className="k">High</div><div className="v">{valid.length ? fmtV(Math.max(...valid)) : '—'}</div><div className="m">low {valid.length ? fmtV(Math.min(...valid)) : '—'}</div></div>
+          : <div className="kpi"><div className="k">Total</div><div className="v">{minus(String(Math.round(value(d, rows, false) ?? 0)))}</div><div className="m">{valid.length ? `${fmtV(Math.min(...valid))}–${fmtV(Math.max(...valid))}` : ''}</div></div>}
       </div>
 
       <div className="combo-line">
-        <span className="small">Reached</span>
+        <span className="small">At or above</span>
         <button className="iconbtn" aria-label={`Lower the number by ${step}`} onClick={() => setLine(line - step)}>−</button>
         <input type="number" inputMode="decimal" step={step} value={line} aria-label={`${stat} number to check`}
           onChange={(e) => { const v = parseFloat(e.target.value); if (!Number.isNaN(v)) setLines({ ...lines, [stat + split]: v }) }} />
@@ -146,7 +163,7 @@ export function StatLines({ box, q, cfg }: { box: BoxRow[]; q: (number[][] | nul
         <span className="grow" />
       </div>
       <p className="take" style={{ fontSize: 15, margin: '4px 0 0' }}>
-        <b className="num">{over(all.slice(-w1))}</b> of last {counted(all.slice(-w1))} · <b className="num">{over(all)}</b> of {counted(all)} this season
+        <b className="num">{over(all.slice(-w1))}</b> of last {counted(all.slice(-w1))} · <b className="num">{over(all)}</b> of {counted(all)} this season <span className="small">· past games only</span>
       </p>
 
       <div style={{ marginTop: 12 }}>
@@ -154,33 +171,36 @@ export function StatLines({ box, q, cfg }: { box: BoxRow[]; q: (number[][] | nul
       </div>
       <div className="combo-bars" style={{ height: H }}>
         <span className="lab num" style={{ top: Math.max(0, y(line) - 15) }}>{lineTxt}</span>
+        {showSeason && <span className="lab num avg" style={{ top: Math.max(0, y(season) - 15) }}>avg {show(d, season, digits)}</span>}
+        {lo < 0 && <span className="lab num zero" style={{ top: Math.min(H - 14, y0 + 1) }}>0</span>}
         <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" aria-hidden="true">
-          {lo < 0 && <line x1="0" x2="100" y1={y0} y2={y0} stroke="var(--line2)" vectorEffect="non-scaling-stroke" />}
-          <line x1="0" x2="100" y1={y(season)} y2={y(season)} stroke="var(--muted)" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+          {lo < 0 && <line x1="0" x2="100" y1={y0} y2={y0} stroke="var(--muted)" vectorEffect="non-scaling-stroke" />}
+          {showSeason && <line x1="0" x2="100" y1={y(season)} y2={y(season)} stroke="var(--muted)" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
           <line x1="0" x2="100" y1={y(line)} y2={y(line)} stroke="var(--text)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
         </svg>
-        <div className="cols" style={{ gap: n > 30 ? 1 : 3 }}>
-          {shown.map((b, i) => {
-            const v = sv[i], hit = v != null && v >= line
-            const top = v == null ? 0 : Math.min(y(v), y0), h = v == null ? 0 : Math.max(Math.abs(y0 - y(v)), 2)
+        <div className="cols" style={{ gap: cells.length > 30 ? 1 : 3 }}>
+          {cells.map((b, i) => {
+            if (!b) return <span key={'gap' + i} className="gap" aria-hidden="true" />
+            const v = sv[i], hit = v != null && v >= line, stub = thin(b)
+            const top = v == null ? H - 3 : Math.min(y(v), y0), h = v == null ? 3 : Math.max(Math.abs(y0 - y(v)), 3)
             return (
               <button key={`${b[0]}-${i}`} aria-pressed={picked === i} onClick={() => setPicked(picked === i ? null : i)}
-                aria-label={`${cfg.when(b)} ${b[2] ? 'vs' : '@'} ${b[1]}: ${fmtV(v)} ${stat}${v == null ? '' : `, ${hit ? 'reached' : 'below'} ${lineTxt}`}`}>
-                {v != null && <span className={'bar' + (hit ? ' hit' : '')} style={{ top, height: h }} />}
-                {n <= 10 && v != null && <span className="v num" style={{ top: Math.max(0, (v >= 0 ? y(v) : y0) - 14) }}>{fmtV(v)}</span>}
+                aria-label={`${cfg.when(b)} ${b[2] ? 'vs' : '@'} ${b[1]}: ${stub ? `under ${d.minLabel}` : `${fmtV(v)} ${stat}${v == null ? '' : `, ${hit ? 'reached' : 'below'} ${lineTxt}`}`}`}>
+                <span className={'bar' + (hit ? ' hit' : '') + (v == null ? ' stub' : '')} style={{ top, height: h }} />
+                {cells.length <= 10 && v != null && <span className="v num" style={{ top: Math.max(0, (v >= 0 ? y(v) : y0) - 14) }}>{fmtV(v)}</span>}
               </button>
             )
           })}
         </div>
       </div>
       <div className="combo-x">
-        {n <= 10 ? shown.map((b, i) => <span key={i}>{b[2] ? '' : '@'}{b[1]}</span>)
+        {cells.length <= 10 ? cells.map((b, i) => <span key={i} className={picked === i ? 'on' : ''}>{b ? `${b[2] ? '' : '@'}${b[1]}` : '–'}</span>)
           : shown.length > 0 && <><span>{cfg.when(shown[0])}</span><span style={{ textAlign: 'right' }}>{cfg.when(shown[shown.length - 1])}</span></>}
       </div>
       <div className="small" style={{ marginTop: 8, minHeight: 18 }}>
-        {p ? <>{cfg.when(p)} {p[2] ? 'vs' : '@'} {p[1]}{split !== 'G' ? `, ${periods[1]}` : ''}: <b className="num">{fmtV(per(p))}</b> {stat}<br />
-          <span className="num">{cfg.detail(p).map((t) => t.replace(' ', ' ').replace('-', '‑')).join(' · ')}</span></>
-          : <>Filled = reached {lineTxt} · solid line = your number · dashed = season {show(d, season, digits)} · tap a bar</>}
+        {pb ? <>{cfg.when(pb)} {pb[2] ? 'vs' : '@'} {pb[1]}{split !== 'G' ? `, ${periods[1]}` : ''}: <b className="num">{thin(pb) ? `under ${d.minLabel}` : fmtV(per(pb))}</b> {thin(pb) ? '' : stat}<br />
+          <span className="num">{cfg.detail(pb).map((t) => t.replace(/ /g, ' ')).join(' · ')}</span></>
+          : <>Filled = at or above {lineTxt} · solid line = your number{showSeason ? ' · dashed = season avg' : ''}{cfg.slot ? ' · gaps = byes or missed games' : ''} · tap a bar</>}
       </div>
       <p className="meta" style={{ marginTop: 6 }}>
         Home {show(d, value(d, home), digits)} ({home.length} g) · Away {show(d, value(d, away), digits)} ({away.length} g){cfg.footer(rows, split === 'G', inPart)}

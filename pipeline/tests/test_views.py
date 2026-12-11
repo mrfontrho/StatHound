@@ -153,9 +153,23 @@ def test_player_box_quarters_and_plays():
             assert b[6] <= b[5] and b[18] <= b[17]  # completions <= attempts, catches <= targets
             if q is not None:
                 assert 4 <= len(q) <= 5
-                for i in (5, 7, 13, 14, 17, 19, 23, 24):
-                    assert abs(sum(r[i - 3] for r in q) - b[i]) < 0.51, (p["id"], i)
+                for i in range(5, 29):  # every play-by-play column; snaps (3, 4) exist only per game
+                    tol = 0.05 * len(q) if i in (12, 16, 22, 27) else 0.51
+                    assert abs(sum(r[i - 3] for r in q) - b[i]) <= tol, (p["id"], i)
         for x in m["plays"]:
             gi, kind, lane, yds = x[:4]
             assert 0 <= gi < len(d["box"]) and kind in (0, 1) and -10 <= yds <= 50
             assert 0 <= lane <= (2 if kind == 0 else 6)
+
+
+def test_qb_scrambles_count_as_carries():
+    """nflverse codes scrambles as pass plays (rush = 0, qb_scramble = 1); a QB's rushing line must include them."""
+    idx = json.loads((DATA / "search.json").read_text())["players"]
+    qbs = [p for p in idx if p["pos"] == "QB"][:12]
+    scr = 0
+    for p in qbs:
+        m = json.loads((DATA / f"player/more/{p['id']}.json").read_text())
+        d = json.loads((DATA / f"player/{p['id']}.json").read_text())
+        scr += sum(b[13] for b in d["box"])
+        assert all(len(x) == 8 for x in m["plays"])
+    assert scr / len(qbs) > 20, "starting QBs average well over 20 carries once scrambles count"

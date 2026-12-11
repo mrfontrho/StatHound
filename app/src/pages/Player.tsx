@@ -125,8 +125,8 @@ export default function PlayerPage({ id }: { id: string }) {
         {more && more.plays.length > 0 && (
           <section className="card">
             <div className="card-head"><h2>{data.pos === 'QB' ? 'Pass map' : data.pos === 'RB' ? 'Run and target map' : 'Target map'}</h2><InfoButton topic="field" /></div>
-            <p className="cap">Every {data.pos === 'QB' ? 'throw' : data.pos === 'RB' ? 'carry and target' : 'target'} by direction and depth · blue = complete or successful, orange = not · higher = farther downfield</p>
-            <FieldChart plays={more.plays} nGames={data.box?.length ?? data.games} who={data.name} pos={data.pos} />
+            <p className="cap">Every {data.pos === 'QB' ? 'throw' : data.pos === 'RB' ? 'carry and target' : 'target'} by direction (lanes as charted) and depth · higher = farther downfield</p>
+            <FieldChart plays={more.plays} box={data.box ?? []} who={data.name} pos={data.pos} />
           </section>
         )}
 

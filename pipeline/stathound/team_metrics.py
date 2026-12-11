@@ -28,6 +28,7 @@ def prepare(pbp: pd.DataFrame) -> dict[str, pd.DataFrame]:
     pbp = pbp[pbp["season_type"] == "REG"].copy()
     plays = pbp[((pbp["pass"] == 1) | (pbp["rush"] == 1))
                 & (pbp["qb_kneel"].fillna(0) == 0) & (pbp["qb_spike"].fillna(0) == 0)
+                & (pbp["two_point_attempt"].fillna(0) == 0)
                 & pbp["epa"].notna() & pbp["posteam"].notna()].copy()
     plays["garbage"] = ~plays["wp"].between(0.10, 0.90)
     plays["neutral"] = plays["wp"].between(0.20, 0.80) & (plays["half_seconds_remaining"] > 120)
