@@ -305,3 +305,68 @@ export function ProeGrid({ cells }: { cells: { down: number; dist: string; v: nu
     </div>
   )
 }
+
+/** "Last n vs the n before" as tiles: each has the value, a direction pill colored by polarity
+ *  (strong fill only when the shift is bigger than normal noise) and a mini chart of the 2n games
+ *  with each window's average drawn across it. Role/style stats stay neutral grey. */
+export function ChangeTiles({ change, games, n }: {
+  change: { metric: string; label: string; polarity: string; now: string; prior: string; delta: string; diff: number; notable: boolean; se?: number | null }[]
+  games: Record<string, number | string | null>[]; n: number
+}) {
+  const recent = games.slice(-2 * n)
+  const arrowOf = (d: number) => (Math.abs(d) < 1e-9 ? '→' : d > 0 ? '▲' : '▼')
+  const moveTxt = (c: (typeof change)[number]) => `${c.label} ${arrowOf(c.diff)} ${c.delta.split(' ±')[0].replace(/^[+−-]/, '')}`
+  const notable = change.filter((c) => c.notable)
+  const biggest = [...change].sort((a, b) => Math.abs(b.diff) / (b.se || 1e9) - Math.abs(a.diff) / (a.se || 1e9))[0]
+  return (
+    <div className="chg">
+      <p className="cap" style={{ gridColumn: '1 / -1', margin: 0 }}>
+        {notable.length > 0 ? <>Beyond normal noise: <b>{notable.map(moveTxt).join(' · ')}</b></>
+          : biggest ? <>Nothing beyond normal noise · biggest move: <b>{moveTxt(biggest)}</b></> : null}
+      </p>
+      {change.map((c) => {
+        const graded = c.polarity === 'higher' || c.polarity === 'lower'
+        const better = (c.polarity === 'lower' ? -c.diff : c.diff) > 0
+        const flat = Math.abs(c.diff) < 1e-9
+        const tone = !graded || flat ? 'mid' : better ? 'good' : 'bad'
+        const vals = recent.map((g) => (typeof g[c.metric] === 'number' ? (g[c.metric] as number) : null))
+        const nums = vals.filter((v): v is number => v != null)
+        const showSpark = nums.length >= n + 2
+        const hi = Math.max(...nums, 0), lo = Math.min(...nums, 0)
+        const H = 36, W = 100
+        const y = (v: number) => H - 2 - ((v - lo) / (hi - lo || 1)) * (H - 4)
+        const mean = (xs: (number | null)[]) => { const a = xs.filter((v): v is number => v != null); return a.length ? a.reduce((s, v) => s + v, 0) / a.length : null }
+        const split = vals.length - Math.min(n, vals.length)
+        const mPrior = mean(vals.slice(0, split)), mLast = mean(vals.slice(split))
+        const bw = W / Math.max(vals.length, 1)
+        const col = tone === 'good' ? 'var(--good)' : tone === 'bad' ? 'var(--bad)' : 'var(--text2)'
+        const arrow = arrowOf(c.diff)
+        return (
+          <div key={c.metric} className={`kpi chgtile ${c.notable ? 'notable' : ''}`}>
+            <div className="k">{c.label}</div>
+            <div className="row" style={{ alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+              <span className="v" style={{ fontSize: 20 }}>{c.now}</span>
+              <span className={`rk sm ${tone}${c.notable && tone !== 'mid' ? ' strong' : ''}`} style={{ minWidth: 0 }}>{arrow} {c.delta.split(' ±')[0].replace(/^[+−-]/, '')}</span>
+            </div>
+            {showSpark && (
+              <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="spark" role="img"
+                aria-label={`${c.label}, last ${2 * n} games: before ${c.prior}, last ${n} ${c.now}`}>
+                {vals.map((v, i) => v == null ? null : (
+                  <rect key={i} x={i * bw + bw * 0.18} width={bw * 0.64} y={Math.min(y(v), y(0))} height={Math.max(Math.abs(y(v) - y(0)), 1.2)} rx="1"
+                    fill={i < split ? 'var(--role)' : col} opacity={i < split ? 0.45 : 0.8} />
+                ))}
+                {mPrior != null && <line x1="0" x2={split * bw} y1={y(mPrior)} y2={y(mPrior)} stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="3 2" vectorEffect="non-scaling-stroke" />}
+                {mLast != null && <line x1={split * bw} x2={W} y1={y(mLast)} y2={y(mLast)} stroke="var(--text)" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+              </svg>
+            )}
+            <div className="m">was {c.prior} · {c.notable ? <b style={{ color: 'var(--text)' }}>beyond noise</b> : 'within noise'}</div>
+          </div>
+        )
+      })}
+      <p className="note" style={{ gridColumn: '1 / -1', margin: '2px 0 0' }}>
+        Bars = each game ({n} before, then last {n}) · lines = each stretch's average · {graded(change) ? 'blue = better, orange = worse · ' : ''}grey = role stat, not good or bad · filled pill = bigger than normal noise
+      </p>
+    </div>
+  )
+  function graded(cs: { polarity: string }[]) { return cs.some((x) => x.polarity === 'higher' || x.polarity === 'lower') }
+}

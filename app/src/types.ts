@@ -27,7 +27,7 @@ export interface TeamView {
   schedule: { week: number; opp: string; home: boolean; result: string | null; game_id: string; oppOffRank: number; oppDefRank: number }[]
 }
 export interface PctRow { id: string; label: string; val: string; pct: number | null; polarity: Polarity; tier: Tier }
-export interface Change { metric: string; label: string; polarity: Polarity; now: string; prior: string; delta: string; diff: number; notable: boolean }
+export interface Change { metric: string; label: string; polarity: Polarity; now: string; prior: string; delta: string; diff: number; notable: boolean; se?: number | null }
 export interface PlayerView {
   id: string; name: string; pos: string; team: string; teamName: string; games: number; qualified: boolean; nQualified: number; minSample: string
   seriesMetrics: { id: string; label: string; unit: string; polarity: Polarity }[]

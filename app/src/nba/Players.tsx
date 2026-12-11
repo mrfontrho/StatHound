@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PctBar, WeekBars } from '../charts'
+import { ChangeTiles, PctBar, WeekBars } from '../charts'
 import { ZoneBars } from '../court'
 import { fmt, href, ordinal, useData, useFollow } from '../lib'
 import type { PlayerTable, SearchIndex } from '../types'
@@ -81,7 +81,6 @@ export default function NbaPlayerPage({ id }: { id: string }) {
   const pw = picked != null ? data.weeks.find((w) => Number(w.week) === picked) : null
   const key = 'nba:' + data.id
   const followed = follow.players.includes(key)
-  const notable = data.change.filter((c) => c.notable)
   const last = data.name.split(' ').slice(-1)[0]
   return (
     <>
@@ -130,17 +129,8 @@ export default function NbaPlayerPage({ id }: { id: string }) {
 
         <section className="card">
           <div className="card-head"><h2>Last 5 games vs the 5 before</h2><InfoButton topic="change" /></div>
-          {data.change.length === 0 ? <p className="cap">Needs at least 8 games.</p>
-            : <p className="cap">{notable.length === 0 ? 'No shift beyond normal noise' : `${notable.length} notable shift${notable.length > 1 ? 's' : ''} (bigger than normal noise)`}</p>}
-          <div className="kpis" style={{ gridAutoFlow: 'row', gridTemplateColumns: 'repeat(2, minmax(0,1fr))' }}>
-            {data.change.map((c) => (
-              <div key={c.metric} className="kpi" style={c.notable ? { boxShadow: 'inset 0 0 0 1px var(--text2)' } : undefined}>
-                <div className="k">{c.label}</div>
-                <div className="v" style={{ fontSize: 20 }}>{c.now}</div>
-                <div className="m">was {c.prior} · {c.delta.split(' ±')[0]}{c.notable ? ' · notable' : ''}</div>
-              </div>
-            ))}
-          </div>
+          {data.change.length === 0 ? <p className="cap">Needs at least 8 games.</p> : null}
+          <ChangeTiles change={data.change} games={data.weeks} n={5} />
         </section>
 
         {data.box && <ComboCard box={data.box} />}

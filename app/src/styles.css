@@ -271,3 +271,7 @@ details.form[open] summary::before { content: '▾'; }
 .statpick > .small { padding-top: 9px; }
 .statpick .chips { margin: 0; padding: 0; flex-wrap: wrap; overflow: visible; }
 .statpick .chips button { min-height: 36px; padding: 0 10px; }
+.chg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.chgtile { display: flex; flex-direction: column; gap: 4px; }
+.chgtile.notable { box-shadow: inset 0 0 0 1.5px var(--text2); }
+.chgtile .spark { width: 100%; height: 36px; display: block; margin-top: 2px; }

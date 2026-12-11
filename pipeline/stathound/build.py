@@ -530,7 +530,7 @@ class Builder:
                 c["now"] = fmt(c["metric"], c["last4"])
                 unit = BY_ID[c["metric"]].unit
                 if unit == "pct":
-                    c["delta"] = f"{signed(c['diff'] * 100, 0)} ± {abs(c['se']) * 200:.0f} pts" if not pd.isna(c["se"]) else f"{signed(c['diff'] * 100, 0)} pts"
+                    c["delta"] = f"{signed(c['diff'] * 100, 1)} pts" + (f" ± {abs(c['se']) * 200:.1f}" if not pd.isna(c["se"]) else "")
                 else:
                     dg = 2 if unit == "epa" else 1
                     c["delta"] = signed(c["diff"], dg) + (f" ± {2 * c['se']:.{dg}f}" if not pd.isna(c["se"]) else "")

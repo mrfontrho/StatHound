@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PctBar, WeekBars } from '../charts'
+import { ChangeTiles, PctBar, WeekBars } from '../charts'
 import { fmt, href, ordinal, useData, useFollow } from '../lib'
 import type { PlayerTable, PlayerView, SearchIndex } from '../types'
 import { ChipRow, ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
@@ -83,7 +83,6 @@ export default function PlayerPage({ id }: { id: string }) {
   const pickedWeek = picked != null ? data.weeks.find((w) => Number(w.week) === picked) : null
   const pickedLog = picked != null ? data.log.find((l) => l.week === picked) : null
   const followed = follow.players.includes(data.id)
-  const notable = data.change.filter((c) => c.notable)
 
   return (
     <>
@@ -120,17 +119,8 @@ export default function PlayerPage({ id }: { id: string }) {
 
         <section className="card">
           <div className="card-head"><h2>Last 4 games vs the 4 before</h2><InfoButton topic="change" /></div>
-          {data.change.length === 0 ? <p className="cap">Needs at least 6 games.</p>
-            : <p className="cap">{notable.length === 0 ? 'No shift beyond normal noise' : `${notable.length} notable shift${notable.length > 1 ? 's' : ''} (bigger than normal noise)`}</p>}
-          <div className="kpis" style={{ gridAutoFlow: 'row', gridTemplateColumns: 'repeat(2, minmax(0,1fr))' }}>
-            {data.change.map((c) => (
-              <div key={c.metric} className="kpi" style={c.notable ? { boxShadow: 'inset 0 0 0 1px var(--text2)' } : undefined}>
-                <div className="k">{c.label}</div>
-                <div className="v" style={{ fontSize: 20 }}>{c.now}</div>
-                <div className="m">was {c.prior} · {c.delta.split(' ±')[0]}{c.notable ? ' · notable' : ''}</div>
-              </div>
-            ))}
-          </div>
+          {data.change.length === 0 ? <p className="cap">Needs at least 6 games.</p> : null}
+          <ChangeTiles change={data.change} games={data.weeks} n={4} />
         </section>
 
         <section className="card">
