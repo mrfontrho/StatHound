@@ -26,3 +26,14 @@ cd app && npm ci && npm run build && npm run preview   # then: node scripts/scre
 - Use the unicode minus (−) for negative numbers shown to users.
 - Every chart card gets an ⓘ explainer topic and a one-line caption saying how to read it.
 - Keep view JSON within the size budgets in `tests/test_views.py`.
+
+## Product reviews
+When the owner asks for a **product review**, run it through the agents in `.claude/agents/`:
+1. Ask **product-owner** for a plan and a brief for each reviewer.
+2. Send the briefs to **stats-reviewer**, **dataviz-reviewer** and **bettor-reviewer**, in parallel.
+3. Give all three reports to product-owner. It triages each finding into Do / Later / No, with acceptance criteria for each Do.
+4. Implement the Do list, then run the pipeline tests, a build and phone screenshots.
+5. Ask product-owner to verify each change (good / needs work / bad). Route items back to the reviewer whose area they fall in when it asks, and iterate until product-owner signs off.
+6. Commit, push, and report product-owner's closing summary to the owner.
+
+Subagents cannot start other subagents, so the main session relays messages between product-owner and the reviewers. product-owner makes the calls; reviewers and product-owner never edit files.
