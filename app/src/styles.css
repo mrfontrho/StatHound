@@ -330,3 +330,12 @@ details.form[open] summary::before { content: '▾'; }
 .combo-bars .bar.partial:not(.hit) { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--role) 70%, transparent) 0 2px, transparent 2px 5px); }
 .cap .tag { display: inline-block; margin-left: 2px; padding: 0 5px; border-radius: 6px; font-size: 11px; background: var(--mid-bg); color: var(--mid-fg); }
 .play-strip i { opacity: .75; }
+.combo-bars .bar.out { background: transparent; box-shadow: none; border: 1px dashed var(--muted); opacity: .8; }
+.play-strip { height: 18px; position: relative; }
+.play-strip span::before { content: ''; position: absolute; left: 12%; right: 12%; top: 0; bottom: 0; background: var(--line); border-radius: 1px; }
+.play-strip span.none::before { display: none; }
+.play-strip span.dim { opacity: .5; }
+.play-strip i { z-index: 1; }
+.play-strip .lbl { position: absolute; right: 0; bottom: 2px; width: 34px; text-align: right; font-size: 11px; font-weight: 400; color: var(--muted); }
+.combo-bars .bar.partial.hit { background-image: repeating-linear-gradient(135deg, transparent 0 3.5px, color-mix(in srgb, var(--card) 70%, transparent) 3.5px 5px); }
+@media (prefers-color-scheme: dark) { .combo-bars .bar.partial:not(.hit) { background-image: repeating-linear-gradient(135deg, var(--role) 0 2px, transparent 2px 5px); } }

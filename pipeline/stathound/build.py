@@ -610,8 +610,8 @@ class Builder:
                    "seriesMetrics": [{"id": m, "label": BY_ID[m].label, "unit": BY_ID[m].unit, "polarity": BY_ID[m].polarity} for m in P.SERIES_METRICS[posn]],
                    "weeks": weeks, "season": {m: r[m] for m in P.SERIES_METRICS[posn]}, "percentiles": pct, "change": change, "log": log, "logCols": log_cols, "next": nx, "epaUnit": unit,
                    "lgEpa": round(self.lg_unit_epa[unit], 3), "throughWeek": self.through_week, "box": box,
-                   # current ranks of the defense unit he faces (1 = best), for the Stat lines opponent filter
-                   "oppRanks": {k: int(v) for k, v in self.rd["rush_epa" if posn == "RB" else "pass_epa"].items() if not pd.isna(v)}}
+                   # current pass- and run-defense ranks (1 = best), for the Stat lines opponent filter
+                   "oppRanks": {u: {k: int(v) for k, v in self.rd[col].items() if not pd.isna(v)} for u, col in (("pass", "pass_epa"), ("rush", "rush_epa"))}}
             write(self.out, f"player/{pid}.json", obj)
             if r["qualified"]:
                 table.setdefault(posn, []).append({

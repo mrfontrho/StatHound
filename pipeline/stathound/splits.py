@@ -4,9 +4,10 @@ Box/quarter column layout (index in the per-game row; 0-2 are week, opponent, ho
     3 snaps, 4 team snaps, 5 att, 6 comp, 7 pass yds, 8 pass TD, 9 INT, 10 sacks, 11 dropbacks, 12 EPA on dropbacks,
     13 carries, 14 rush yds, 15 rush TD, 16 EPA on carries, 17 targets, 18 rec, 19 rec yds, 20 rec TD,
     21 air yds on targets, 22 EPA on targets, 23 team targets, 24 team carries, 25 team air yds,
-    26 air yds thrown (QB), 27 CPOE sum, 28 CPOE count, 29 kneel-downs
+    26 air yds thrown (QB), 27 CPOE sum, 28 CPOE count, 29 kneel-downs, 30 spikes
 Counts follow official scoring, as sportsbooks grade: kneel-downs are carries (with their yards) and spikes are
-incomplete attempts. EPA columns leave both out, so EPA per carry uses carries minus kneel-downs.
+incomplete attempts. EPA columns leave both out, so EPA per carry uses carries minus kneel-downs and aDOT uses
+attempts minus spikes.
 Snaps exist only per game, so quarter rows carry 0 there. Overtime is quarter 5.
 """
 from __future__ import annotations
@@ -16,7 +17,7 @@ import pandas as pd
 
 QCOLS = ["snaps", "team_snaps", "att", "comp", "pass_yds", "pass_td", "ints", "sacks", "dropbacks", "epa_db",
          "carries", "rush_yds", "rush_td", "epa_r", "targets", "rec", "rec_yds", "rec_td", "air", "epa_t",
-         "team_targets", "team_carries", "team_air", "air_q", "cpoe_sum", "cpoe_n", "kneels"]
+         "team_targets", "team_carries", "team_air", "air_q", "cpoe_sum", "cpoe_n", "kneels", "spikes"]
 FIRST = 3  # QCOLS[0] sits at index 3 of a box row
 LANES = {("left", "end"): 0, ("left", "tackle"): 1, ("left", "guard"): 2, ("middle", None): 3,
          ("right", "guard"): 4, ("right", "tackle"): 5, ("right", "end"): 6}

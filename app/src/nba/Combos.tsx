@@ -37,7 +37,7 @@ const NBA: StatLinesConfig = {
   when: (b) => short(b[0]),
   detail: (p) => [`${p[4]} pts`, `${p[5]} reb`, `${p[6]} ast`, `${p[13] ?? 0} stl`, `${p[14] ?? 0} blk`, `${p[15] ?? 0} tov`,
     `${p[9] ?? '–'}-${p[10] ?? '–'} FG`, `${p[7] ?? '–'}-${p[8] ?? '–'} 3P`, `${p[11] ?? '–'}-${p[12] ?? '–'} FT`].map((t) => t.replace('-', '\u2011')),
-  playing: (b) => Number(b[3]) / 48, playingLabel: 'minutes (of 48)', playingText: (b) => `${b[3]} min`,
+  playing: (b) => Number(b[3]) / 48, playingLabel: 'minutes (of 48)', playingShort: 'min', playingText: (b) => `${b[3]} min`,
   rest: (b) => Number(b[18] ?? -1),
   footer: (rows, whole, inPart) => ` · Minutes${whole ? '' : ` ${inPart}`}, last 10: ${avg(rows.slice(-10).map((b) => Number(b[3]))).toFixed(1)}`,
 }

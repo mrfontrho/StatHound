@@ -42,7 +42,7 @@ def quarter_lines(pbp: pd.DataFrame) -> dict[tuple[str, str], list[list[float]]]
         for (pid, gid, per), x in v.groupby([d[col], d["game_id"], d["period"]]).sum().items():
             stats[(pid, gid, per)][QCOLS.index(k)] += x
 
-    fg = p[p["is_field_goal"] == True]  # noqa: E712
+    fg = p[(p["is_field_goal"] == True) & ~_missed_heave(p)]  # noqa: E712
     ft = p[p["is_free_throw"] == True]  # noqa: E712
     add(p[p["scoring_play"] == True], "shooter_player_id", "pts", "score_value")  # noqa: E712
     add(fg, "shooter_player_id", "fga")
@@ -104,10 +104,17 @@ def quarter_lines(pbp: pd.DataFrame) -> dict[tuple[str, str], list[list[float]]]
     return out
 
 
+def _missed_heave(p: pd.DataFrame) -> pd.Series:
+    """End-of-period heaves that miss don't count as field-goal attempts in the official box (NBA heave rule)."""
+    if "type_text" not in p:
+        return pd.Series(False, index=p.index)
+    return (p["type_text"] == "Heave Jump Shot") & (p["is_made_shot"] != True)  # noqa: E712
+
+
 def shot_locations(pbp: pd.DataFrame) -> dict[tuple[str, str], list[list[int]]]:
     """(pid, game_id) -> [[x, y, made, is3, period], ...] in ESPN feet (x 0-50 across, y = feet out from the rim)."""
     p = _prep(pbp)
-    fg = p[(p["is_field_goal"] == True) & p["shooter_player_id"].notna() & p["coordinate_x_raw"].notna()]  # noqa: E712
+    fg = p[(p["is_field_goal"] == True) & ~_missed_heave(p) & p["shooter_player_id"].notna() & p["coordinate_x_raw"].notna()]  # noqa: E712
     out: dict[tuple[str, str], list[list[int]]] = defaultdict(list)
     for r in fg[["shooter_player_id", "game_id", "coordinate_x_raw", "coordinate_y_raw", "is_made_shot", "points_attempted", "period"]].itertuples(index=False):
         out[(r[0], r[1])].append([int(r[2]), int(min(max(r[3], -5), 47)), int(bool(r[4])), int(r[5] == 3), int(r[6])])

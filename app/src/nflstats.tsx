@@ -3,7 +3,7 @@ import { StatLines, cols as c, type BoxRow, type StatDef, type StatLinesConfig }
 /** NFL box row (pipeline/stathound/splits.py): 0 week, 1 opp, 2 home, 3 snaps, 4 team snaps, 5 att, 6 cmp, 7 pass yds, 8 pass TD,
  *  9 INT, 10 sacks, 11 dropbacks, 12 EPA on dropbacks, 13 carries, 14 rush yds, 15 rush TD, 16 EPA on carries, 17 targets, 18 rec,
  *  19 rec yds, 20 rec TD, 21 air yds on targets, 22 EPA on targets, 23 team targets, 24 team carries, 25 team air yds,
- *  26 air yds thrown, 27 CPOE sum, 28 CPOE count, 29 kneel-downs. Counts are official (kneel-downs are carries,
+ *  26 air yds thrown, 27 CPOE sum, 28 CPOE count, 29 kneel-downs, 30 spikes. Counts are official (kneel-downs are carries,
  *  spikes are attempts), as books grade; EPA rates leave both out. Quarter rows carry columns 3+ (snaps are 0 there). */
 export interface NflMore { q: (number[][] | null)[]; plays: number[][] }
 
@@ -18,6 +18,9 @@ const RECV: Defs = {
   Rec: { label: 'Receptions', num: c(18) }, 'Rec yds': { label: 'Receiving yards', num: c(19), ...Y },
   Tgt: { label: 'Targets', num: c(17) }, 'Rec TD': { label: 'Receiving TDs', num: c(20) },
 }
+// which defense a stat is filtered against: run stats by run-defense rank, catch and throw stats by pass-defense rank
+const RUN_RATES = new Set(['YPC', 'EPA/car', 'Rush%'])
+const PASS_RATES = new Set(['Cmp%', 'Y/A', 'EPA/db', 'Sack%', 'aDOT', 'CPOE', 'Catch%', 'Y/rec', 'Y/tgt', 'EPA/tgt', 'Tgt%', 'Air%'])
 const SNAP: StatDef = { label: 'Snap share', num: c(3), den: c(4), pct: true, fullGame: true, step: 5 }
 const TGT_SHARE: StatDef = { label: 'Target share (of team targets)', num: c(17), den: c(23), pct: true, step: 5 }
 
@@ -31,7 +34,7 @@ const QB: [string, Defs][] = [
     'Y/A': { label: 'Yards per attempt', num: c(7), den: c(5), ...A10 },
     'EPA/db': { label: 'EPA per dropback', num: c(12), den: c(11), digits: 2, step: 0.05, signed: true, minDen: 10, minLabel: '10 dropbacks' },
     'Sack%': { label: 'Sack rate (sacks per dropback)', num: c(10), den: c(11), pct: true, minDen: 10, minLabel: '10 dropbacks' },
-    aDOT: { label: 'Average depth of throw (air yards per attempt)', num: c(26), den: c(5), ...A10 },
+    aDOT: { label: 'Average depth of throw (air yards per attempt)', num: c(26), den: [[5, 1], [30, -1]], ...A10 },
     CPOE: { label: 'Completion % over expected (pts)', num: c(27), den: c(28), signed: true, minDen: 10, minLabel: '10 attempts' },
   }],
 ]
@@ -80,7 +83,8 @@ function config(pos: string, through: number): StatLinesConfig {
     groups, defaultStat: pos === 'QB' ? 'Pass yds' : pos === 'RB' ? 'Rush+rec yds' : 'Rec yds', topic: 'statlines',
     windows: [8, 4], ranges: [['8', 'Last 8'], ['all', 'Season']], defaultRange: 'all', unit: 'games',
     when: (b) => `Wk ${b[0]}`, slot: (b) => Number(b[0]), through: `Week ${through}`,
-    playing: (b) => (n(b, 4) ? n(b, 3) / n(b, 4) : null), playingLabel: 'snap share',
+    playing: (b) => (n(b, 4) ? n(b, 3) / n(b, 4) : null), playingLabel: 'snap share', playingShort: 'snap',
+    unitFor: (s) => (s in RUSH || RUN_RATES.has(s) ? 'rush' : s in RECV || PASS_RATES.has(s) ? 'pass' : pos === 'RB' ? 'rush' : 'pass'),
     playingText: (b) => (n(b, 4) ? `${Math.round((n(b, 3) / n(b, 4)) * 100)}% snaps` : ''),
     detail: detail(pos),
     footer: (rows, whole) => {
@@ -91,7 +95,7 @@ function config(pos: string, through: number): StatLinesConfig {
 }
 
 export function NflStatLines({ box, pos, more, through, oppRanks, nextOpp }: {
-  box: BoxRow[]; pos: string; more: NflMore | null | undefined; through: number; oppRanks?: Record<string, number>; nextOpp?: string | null
+  box: BoxRow[]; pos: string; more: NflMore | null | undefined; through: number; oppRanks?: Record<string, Record<string, number>>; nextOpp?: string | null
 }) {
   return <StatLines key={pos} box={box} q={more?.q ?? null} cfg={config(pos, through)} oppRanks={oppRanks} nextOpp={nextOpp} />
 }

@@ -143,7 +143,9 @@ def test_team_points_and_possessions_match_box():
 
 
 def test_quarters_sum_to_official_box():
-    """Halves and quarters come from play-by-play; their sums must match the official box score almost always."""
+    """Halves and quarters come from play-by-play; their sums must match the official box score almost always.
+    The remaining gap is post-game stat corrections (a rebound or assist re-credited to a teammate), which the
+    play-by-play never sees, so it can't be placed in a quarter."""
     idx = json.loads((DATA / "search.json").read_text())["players"]
     tot = ok = 0
     for p in idx[:150]:
@@ -153,5 +155,5 @@ def test_quarters_sum_to_official_box():
             if q is None:
                 continue
             tot += 1
-            ok += all(sum(r[j] for r in q) == b[i] for i, j in ((4, 1), (5, 2), (6, 3), (7, 4)))
+            ok += all(sum(r[j] for r in q) == b[i] for i, j in ((4, 1), (5, 2), (6, 3), (7, 4), (8, 5), (10, 7)))
     assert tot > 500 and ok / tot >= 0.97, (ok, tot)

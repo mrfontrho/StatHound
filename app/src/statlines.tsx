@@ -40,6 +40,9 @@ export interface StatLinesConfig {
   /** share of the game he played (snap share, or minutes / 48): drives the strip and partial-game marks */
   playing: (b: BoxRow) => number | null
   playingLabel: string // "snap share" / "minutes"
+  playingShort: string // "snap" / "min": label beside the strip
+  /** which defense-rank map a stat is filtered by (NFL: 'pass' or 'rush') */
+  unitFor?: (stat: string) => string
   playingText: (b: BoxRow) => string
   /** NBA: team days of rest before the game (-1 unknown) */
   rest?: (b: BoxRow) => number
@@ -81,8 +84,10 @@ type Rest = '' | 'b2b' | '1' | '2'
 
 /** Any box-score stat, combo or rate, for the whole game or one half or quarter:
  *  averages, a game-by-game bar chart, how often a chosen number was reached, and filters for the context of each game. */
-export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
-  box: BoxRow[]; q: (number[][] | null)[] | null; cfg: StatLinesConfig; oppRanks?: Record<string, number>; nextOpp?: string | null
+export function StatLines({ box, q, cfg, oppRanks: rankMaps, nextOpp }: {
+  box: BoxRow[]; q: (number[][] | null)[] | null; cfg: StatLinesConfig
+  /** current defense ranks (1 = best): one map, or one per unit (NFL pass / rush), picked by cfg.unitFor */
+  oppRanks?: Record<string, number> | Record<string, Record<string, number>>; nextOpp?: string | null
 }) {
   const STATS: Record<string, StatDef> = Object.assign({}, ...cfg.groups.map((g) => g[1]))
   const groupOf = (k: string) => (cfg.groups.find((g) => k in g[1]) ?? cfg.groups[0])[0]
@@ -119,6 +124,8 @@ export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
   const playShare = box.map((b) => cfg.playing(b)).filter((v): v is number => v != null && v > 0)
   const medPlay = median(playShare) ?? 0
   const partial = (b: BoxRow) => { const v = cfg.playing(orig(b)); return v != null && medPlay > 0 && v < 0.6 * medPlay }
+  const unit = cfg.unitFor ? cfg.unitFor(stat) : ''
+  const oppRanks = (rankMaps && unit ? (rankMaps as Record<string, Record<string, number>>)[unit] : rankMaps) as Record<string, number> | undefined
   const tierOf = (b: BoxRow) => { const r = oppRanks?.[String(b[1])]; const n = Object.keys(oppRanks ?? {}).length; return r == null ? '' : r <= 10 ? 'top' : r > n - 10 ? 'bottom' : 'mid' }
   const restOf = (b: BoxRow) => { const r = cfg.rest ? cfg.rest(orig(b)) : -1; return r < 0 ? '' : r === 0 ? 'b2b' : r === 1 ? '1' : '2' }
   const tests: [boolean, (b: BoxRow) => boolean][] = [
@@ -147,13 +154,14 @@ export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
   const per = (b: BoxRow) => (thin(b) ? null : value(d, [b]))
   const fv = frows.map(per)
   const valid = fv.filter((v): v is number => v != null)
-  const season = value(d, frows) ?? 0
+  const seasonV = value(d, frows), season = seasonV ?? 0
+  const base = value(d, rows) ?? 0 // the default number comes from all games, so a filter never moves it
   const digits = d.digits ?? 1
   const step = d.step ?? (d.den ? (d.pct ? 1 : 0.5) : 1)
   const dec = (String(step).split('.')[1] ?? '').length
   const snap = (v: number) => Number((Math.round(v / step) * step).toFixed(dec))
   const fixLine = (v: number) => (d.den ? (d.signed ? snap(v) : Math.max(step, snap(v))) : toHalf(v))
-  const line = lines[stat + split] ?? (d.den ? snap(season) : toHalf(Math.floor(season) + 1))
+  const line = lines[stat + split] ?? (d.den ? snap(base) : toHalf(Math.floor(base) + 1))
   const fmtLine = (v: number) => { const t = minus(v.toFixed(Math.max(dec, Number.isInteger(v) ? 0 : 1))); return d.pct ? `${t}%` : t }
   const setLine = (v: number) => setLines({ ...lines, [stat + split]: fixLine(v) })
   const [w1, w2] = cfg.windows
@@ -164,7 +172,10 @@ export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
   const seq = fv.filter((v): v is number => v != null).map((v) => v >= line)
   let run = 0
   while (run < seq.length && seq[seq.length - 1 - run] === seq[seq.length - 1]) run++
-  const streak = seq.length ? (seq[seq.length - 1] ? `At or above in ${run === 1 ? 'his last game' : `each of his last ${run}`}` : `Below in ${run === 1 ? 'his last game' : `each of his last ${run}`}`) : ''
+  const games = (k: number) => (k === 1 ? `his last${filtered ? ' matching' : ''} game` : `each of his last ${k}${filtered ? ' matching games' : ''}`)
+  const streak = seq.length ? `${seq[seq.length - 1] ? 'At or above' : 'Below'} in ${games(run)}` : ''
+  // window tiles and ladder columns only when they hold fewer games than the whole (filtered) set
+  const showW1 = frows.length > w1, showW2 = frows.length > w2
 
   // ---- chart ----
   const n = range === 'all' ? rows.length : Math.min(Number(range), rows.length)
@@ -219,14 +230,14 @@ export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
         {frows.length < 8 && <> <span className="tag">small sample</span></>}
         {!whole && rows.length < box.length ? ` · ${box.length - rows.length} without play-by-play` : ''}
         {nThin > 0 ? ` · ${nThin} with under ${d.minLabel} not charted` : ''}
-        {filtered && oppRanks && tier ? ' · defense tiers use current ranks' : ''}
-        {cfg.through ? ` · through ${cfg.through}` : ''}
+        {oppRanks && tier ? ` · tiers use current ${unit ? `${unit} ` : ''}defense ranks` : ''}
+        {cfg.through ? ` · through ${cfg.through.replace(' ', '\u00a0')}` : ''}
       </p>
 
       <div className="kpis">
-        <div className="kpi"><div className="k">{filtered ? 'Filtered' : 'Season'}</div><div className="v">{show(d, season, digits)}</div><div className="m">{avgWord}</div></div>
-        <div className="kpi"><div className="k">Last {w1}</div><div className="v">{show(d, value(d, frows.slice(-w1)), digits)}</div><div className="m">{avgWord}</div></div>
-        <div className="kpi"><div className="k">Last {w2}</div><div className="v">{show(d, value(d, frows.slice(-w2)), digits)}</div><div className="m">{avgWord}</div></div>
+        <div className="kpi"><div className="k">{filtered ? 'Filtered' : 'Season'}</div><div className="v">{show(d, seasonV, digits)}</div><div className="m">{avgWord}</div></div>
+        {showW1 && <div className="kpi"><div className="k">Last {w1}</div><div className="v">{show(d, value(d, frows.slice(-w1)), digits)}</div><div className="m">{avgWord}</div></div>}
+        {showW2 && <div className="kpi"><div className="k">Last {w2}</div><div className="v">{show(d, value(d, frows.slice(-w2)), digits)}</div><div className="m">{avgWord}</div></div>}
         {d.den
           ? <div className="kpi"><div className="k">High</div><div className="v">{valid.length ? fmtV(Math.max(...valid)) : '—'}</div><div className="m">low {valid.length ? fmtV(Math.min(...valid)) : '—'}</div></div>
           : <div className="kpi"><div className="k">Median</div><div className="v">{med == null ? '—' : minus(String(Math.round(med * 10) / 10))}</div><div className="m">{valid.length ? `${fmtV(Math.min(...valid))}–${fmtV(Math.max(...valid))}` : ''}</div></div>}
@@ -242,14 +253,14 @@ export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
         <span className="grow" />
       </div>
       <p className="take" style={{ fontSize: 15, margin: '4px 0 0' }}>
-        <b className="num">{hits.b.o}</b>/{hits.b.c} last {w1} ({hits.b.p}) · <b className="num">{hits.c.o}</b>/{hits.c.c} {filtered ? 'filtered' : 'season'} ({hits.c.p})
+        {showW1 && <><b className="num">{hits.b.o}</b>/{hits.b.c} last {w1} ({hits.b.p}) · </>}<b className="num">{hits.c.o}</b>/{hits.c.c} {filtered ? 'filtered' : 'season'} ({hits.c.p})
       </p>
       {streak && <p className="small" style={{ margin: '2px 0 0' }}>{streak}</p>}
       <table className="ladder num">
-        <thead><tr><th>At or above</th><th>Last {w2}</th><th>Last {w1}</th><th>{filtered ? 'Filtered' : 'Season'}</th></tr></thead>
+        <thead><tr><th>At or above</th>{showW2 && <th>Last {w2}</th>}{showW1 && <th>Last {w1}</th>}<th>{filtered ? `Filtered (${frows.length})` : 'Season'}</th></tr></thead>
         <tbody>
           {rungs.map((v) => {
-            const r = [hitTxt(fv.slice(-w2), v), hitTxt(fv.slice(-w1), v), hitTxt(fv, v)]
+            const r = [...(showW2 ? [hitTxt(fv.slice(-w2), v)] : []), ...(showW1 ? [hitTxt(fv.slice(-w1), v)] : []), hitTxt(fv, v)]
             return (
               <tr key={v} className={v === line ? 'on' : ''} onClick={() => setLine(v)}>
                 <td><button aria-label={`Use ${fmtLine(v)}`} aria-pressed={v === line}>{fmtLine(v)}</button></td>
@@ -279,9 +290,9 @@ export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
             const zero = v === 0 && !hit
             const top = v == null || zero ? y0 - 1.5 : Math.min(y(v), y0), h = v == null || zero ? 3 : Math.max(Math.abs(y0 - y(v)), 5)
             return (
-              <button key={`${b[0]}-${i}`} aria-pressed={picked === i} className={out ? 'dim' : ''} onClick={() => setPicked(picked === i ? null : i)}
+              <button key={`${b[0]}-${i}`} aria-pressed={picked === i} onClick={() => setPicked(picked === i ? null : i)}
                 aria-label={`${cfg.when(b)} ${b[2] ? 'vs' : '@'} ${b[1]}: ${stub ? `under ${d.minLabel}` : `${fmtV(v)} ${stat}${v == null ? '' : `, ${hit ? 'reached' : 'below'} ${lineTxt}`}`}${part ? ', partial game' : ''}${out ? ', filtered out' : ''}`}>
-                <span className={'bar' + (hit ? ' hit' : '') + (v == null ? ' stub' : zero ? ' tick' : '') + (part ? ' partial' : '')} style={{ top, height: h }} />
+                <span className={'bar' + (out ? ' out' : (hit ? ' hit' : '') + (v == null ? ' stub' : zero ? ' tick' : '') + (part ? ' partial' : ''))} style={{ top, height: h }} />
                 {cells.length <= 10 && v != null && <span className="v num" style={{ top: Math.max(0, (v >= 0 ? y(v) : y0) - 14) }}>{fmtV(v)}</span>}
               </button>
             )
@@ -290,7 +301,8 @@ export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
       </div>
       {whole && (
         <div className={'play-strip' + (gutL ? ' gl' : '')} aria-hidden="true" style={{ gap: cells.length > 30 ? 1 : 3 }}>
-          {cells.map((b, i) => { const v = b ? cfg.playing(b) : null; return <span key={i} className={b && !keep(b) ? 'dim' : ''}><i style={{ height: `${Math.min(1, v ?? 0) * 100}%` }} className={b && partial(b) ? 'partial' : ''} /></span> })}
+          {cells.map((b, i) => { const v = b ? cfg.playing(b) : null; return <span key={i} className={!b ? 'none' : !keep(b) ? 'dim' : ''}><i style={{ height: `${Math.min(1, v ?? 0) * 100}%` }} className={b && partial(b) ? 'partial' : ''} /></span> })}
+          <b className="lbl">{cfg.playingShort}</b>
         </div>
       )}
       <div className={'combo-x' + (gutL ? ' gl' : '')}>
@@ -300,7 +312,7 @@ export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
       <div className="small" style={{ marginTop: 8, minHeight: 18 }}>
         {pb ? <>{cfg.when(pb)} {pb[2] ? 'vs' : '@'} {pb[1]}{isOT(pb) ? ' (OT)' : ''}{whole ? '' : `, ${periods[1]}`}: <b className="num">{thin(pb) ? `under ${d.minLabel}` : fmtV(per(pb))}</b> {thin(pb) ? '' : stat}{partial(pb) ? ' · partial game' : ''}<br />
           <span className="num">{[cfg.playingText(orig(pb)), ...cfg.detail(pb)].filter(Boolean).map((t) => t.replace(/ /g, ' ')).join(' · ')}</span></>
-          : <>Filled = at or above {lineTxt} · solid line = your number{showSeason ? ' · dashed = avg' : ''}{whole ? ` · strip = ${cfg.playingLabel}, hatched = partial game` : ''}{filtered ? ' · faded = filtered out' : ''}{cfg.slot ? (whole ? ' · gaps = byes or missed games' : ' · gaps = no game or no play-by-play') : ''} · tap a bar</>}
+          : <>Filled = at or above {lineTxt} · solid line = your number{showSeason ? ' · dashed = avg' : ''}{whole ? ` · strip = ${cfg.playingLabel} (full = whole game) · hatched = partial game, under 60% of his usual ${cfg.playingShort === 'snap' ? 'snap share' : 'minutes'}` : ''}{filtered ? ' · dashed = filtered out' : ''}{cfg.slot ? (whole ? ' · gaps = byes or missed games' : ' · gaps = no game or no play-by-play') : ''} · tap a bar</>}
       </div>
       <p className="meta" style={{ marginTop: 6 }}>
         Home {show(d, value(d, home), digits)} ({home.length} g) · Away {show(d, value(d, away), digits)} ({away.length} g){cfg.footer(frows, whole, inPart)} · past games only
