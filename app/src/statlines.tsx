@@ -131,7 +131,8 @@ export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
   const keep = (b: BoxRow) => tests.every(([on, f]) => !on || f(b))
   const filtered = tests.some(([on]) => on)
   const frows = rows.filter(keep)
-  const nIf = (f: (b: BoxRow) => boolean) => rows.filter(f).length
+  // a chip's count respects the other active filters, not its own group
+  const nIf = (f: (b: BoxRow) => boolean, own: number) => rows.filter((b) => f(b) && tests.every(([on, t], i) => i === own || !on || t(b))).length
 
   const pickStat = (s: string) => { setStat(s); setPicked(null) }
   const pickGroup = (g: string) => {
@@ -205,12 +206,12 @@ export function StatLines({ box, q, cfg, oppRanks, nextOpp }: {
         <ChipRow label={`${group} stats`} value={stat} onChange={pickStat} options={Object.keys(groupDefs).filter((k) => whole || !groupDefs[k].fullGame).map((k) => [k, k])} />
         {q && <div className="partseg"><Segmented label="Game or part of game" value={split} onChange={pickSplit} options={SPLITS.map((s) => [s[0], s[0] === 'G' ? 'Game' : s[0]])} /></div>}
         <div className="chips filters" role="group" aria-label="Only games that were">
-          {chip(loc === 'home', 'Home', nIf((b) => Number(b[2]) === 1), () => setLoc(loc === 'home' ? '' : 'home'))}
-          {chip(loc === 'away', 'Away', nIf((b) => Number(b[2]) === 0), () => setLoc(loc === 'away' ? '' : 'away'))}
-          {nextOpp && chip(vsOpp, `vs ${nextOpp}`, nIf((b) => b[1] === nextOpp), () => setVsOpp(!vsOpp))}
-          {oppRanks && (['top', 'mid', 'bottom'] as Tier[]).map((t) => chip(tier === t, t === 'top' ? 'vs top-10 D' : t === 'bottom' ? 'vs bottom-10 D' : 'vs mid D', nIf((b) => tierOf(b) === t), () => setTier(tier === t ? '' : t)))}
-          {cfg.rest && (['b2b', '1', '2'] as Rest[]).map((r) => chip(rest === r, r === 'b2b' ? 'Back-to-back' : r === '1' ? '1 day rest' : '2+ days rest', nIf((b) => restOf(b) === r), () => setRest(rest === r ? '' : r)))}
-          {chip(full, 'No partial games', nIf((b) => !partial(b)), () => setFull(!full))}
+          {chip(loc === 'home', 'Home', nIf((b) => Number(b[2]) === 1, 0), () => setLoc(loc === 'home' ? '' : 'home'))}
+          {chip(loc === 'away', 'Away', nIf((b) => Number(b[2]) === 0, 0), () => setLoc(loc === 'away' ? '' : 'away'))}
+          {nextOpp && chip(vsOpp, `vs ${nextOpp}`, nIf((b) => b[1] === nextOpp, 3), () => setVsOpp(!vsOpp))}
+          {oppRanks && (['top', 'mid', 'bottom'] as Tier[]).map((t) => chip(tier === t, t === 'top' ? 'vs top-10 D' : t === 'bottom' ? 'vs bottom-10 D' : 'vs mid D', nIf((b) => tierOf(b) === t, 1), () => setTier(tier === t ? '' : t)))}
+          {cfg.rest && (['b2b', '1', '2'] as Rest[]).map((r) => chip(rest === r, r === 'b2b' ? 'Back-to-back' : r === '1' ? '1 day rest' : '2+ days rest', nIf((b) => restOf(b) === r, 2), () => setRest(rest === r ? '' : r)))}
+          {chip(full, 'No partial games', nIf((b) => !partial(b), 4), () => setFull(!full))}
         </div>
       </div>
       <p className="cap" style={{ marginTop: 6 }}>

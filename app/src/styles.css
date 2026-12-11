@@ -327,3 +327,6 @@ details.form[open] summary::before { content: '▾'; }
 .play-strip span.dim { opacity: .28; }
 .play-strip i { position: absolute; left: 12%; right: 12%; bottom: 0; background: var(--role); opacity: .55; border-radius: 1px; }
 .play-strip i.partial { background: repeating-linear-gradient(135deg, var(--role) 0 2px, transparent 2px 4px); opacity: .9; }
+.combo-bars .bar.partial:not(.hit) { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--role) 70%, transparent) 0 2px, transparent 2px 5px); }
+.cap .tag { display: inline-block; margin-left: 2px; padding: 0 5px; border-radius: 6px; font-size: 11px; background: var(--mid-bg); color: var(--mid-fg); }
+.play-strip i { opacity: .75; }

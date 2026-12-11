@@ -42,7 +42,7 @@ const RB: [string, Defs][] = [
   ['Rate', {
     YPC: { label: 'Yards per carry', num: c(14), den: c(13), ...C5 },
     'EPA/car': { label: 'EPA per carry (kneel-downs left out)', num: c(16), den: [[13, 1], [29, -1]], digits: 2, step: 0.05, signed: true, ...C5 },
-    'Rush%': { label: 'Rush share (of team carries)', num: c(13), den: c(24), pct: true, step: 5 },
+    'Rush%': { label: 'Rush share (of team carries)', num: [[13, 1], [29, -1]], den: c(24), pct: true, step: 5 },
     'Tgt%': TGT_SHARE, 'Snap%': SNAP,
   }],
 ]
