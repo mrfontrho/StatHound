@@ -137,6 +137,8 @@ def test_team_points_and_possessions_match_box():
     jn = b.join(t[["team_score", "field_goals_attempted", "offensive_rebounds", "total_turnovers", "free_throws_attempted"]], how="inner")
     assert len(jn) > 100
     assert (jn["pts"] == jn["team_score"].astype(float)).mean() > 0.99
+    # missed end-of-period heaves are left out, as in the official box
+    assert (jn["fga"] == jn["field_goals_attempted"].astype(float)).mean() > 0.95
     est = jn["field_goals_attempted"] - jn["offensive_rebounds"] + jn["total_turnovers"] + 0.44 * jn["free_throws_attempted"]
     ratio = jn["poss"].sum() / est.sum()
     assert 0.96 < ratio < 1.04, ratio

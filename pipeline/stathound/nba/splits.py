@@ -13,6 +13,8 @@ from collections import defaultdict
 import numpy as np
 import pandas as pd
 
+from .metrics import missed_heave
+
 QCOLS = ["min", "pts", "reb", "ast", "fg3m", "fg3a", "fgm", "fga", "ftm", "fta", "stl", "blk", "tov"]
 
 
@@ -104,11 +106,7 @@ def quarter_lines(pbp: pd.DataFrame) -> dict[tuple[str, str], list[list[float]]]
     return out
 
 
-def _missed_heave(p: pd.DataFrame) -> pd.Series:
-    """End-of-period heaves that miss don't count as field-goal attempts in the official box (NBA heave rule)."""
-    if "type_text" not in p:
-        return pd.Series(False, index=p.index)
-    return (p["type_text"] == "Heave Jump Shot") & (p["is_made_shot"] != True)  # noqa: E712
+_missed_heave = missed_heave
 
 
 def shot_locations(pbp: pd.DataFrame) -> dict[tuple[str, str], list[list[int]]]:

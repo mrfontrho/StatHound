@@ -261,7 +261,7 @@ details.form[open] summary::before { content: '▾'; }
 .combo-bars button { flex: 1; position: relative; border: 0; padding: 0; background: transparent; border-radius: 4px 4px 0 0; min-width: 0; }
 .combo-bars button[aria-pressed='true'] .bar { outline: 2px solid var(--text); outline-offset: 1px; }
 .combo-bars .gap { flex: 1; min-width: 0; }
-.combo-bars .bar.stub { box-shadow: none; background: transparent; border: 1px dashed var(--muted); }
+.combo-bars .bar.stub { box-shadow: none; background: transparent; border: 1.5px dotted var(--muted); }
 .combo-bars .bar.tick { box-shadow: none; background: var(--role); border-radius: 1px; }
 .combo-bars .cols.gl { left: 26px; }
 .combo-bars .cols { right: 36px; }
@@ -330,9 +330,9 @@ details.form[open] summary::before { content: '▾'; }
 .combo-bars .bar.partial:not(.hit) { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--role) 70%, transparent) 0 2px, transparent 2px 5px); }
 .cap .tag { display: inline-block; margin-left: 2px; padding: 0 5px; border-radius: 6px; font-size: 11px; background: var(--mid-bg); color: var(--mid-fg); }
 .play-strip i { opacity: .75; }
-.combo-bars .bar.out { background: transparent; box-shadow: none; border: 1px dashed var(--muted); opacity: .8; }
+.combo-bars .bar.out { background-color: transparent; box-shadow: none; border: 1px dashed var(--role); opacity: .55; }
 .play-strip { height: 18px; position: relative; }
-.play-strip span::before { content: ''; position: absolute; left: 12%; right: 12%; top: 0; bottom: 0; background: var(--line); border-radius: 1px; }
+.play-strip span::before { content: ''; position: absolute; left: 12%; right: 12%; top: 0; bottom: 0; background: color-mix(in srgb, var(--role) 22%, var(--card)); border-radius: 1px; }
 .play-strip span.none::before { display: none; }
 .play-strip span.dim { opacity: .5; }
 .play-strip i { z-index: 1; }

@@ -17,6 +17,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+
+def missed_heave(p: pd.DataFrame) -> pd.Series:
+    """End-of-period heaves that miss don't count as field-goal attempts in the official box (NBA heave rule)."""
+    if "type_text" not in p:
+        return pd.Series(False, index=p.index)
+    return (p["type_text"] == "Heave Jump Shot") & (p["is_made_shot"] != True)  # noqa: E712
+
 ZONES = [("rim", "At the rim"), ("short", "Short mid-range"), ("long", "Long mid-range"),
          ("corner3", "Corner 3"), ("above3", "Above-break 3")]
 TEAM_METRICS = ["ortg", "drtg", "net", "efg", "tov", "orb", "ftr"]
@@ -62,7 +69,8 @@ def prepare(pbp: pd.DataFrame) -> dict[str, pd.DataFrame]:
     ev["opp"] = np.where((ev["team_id"] == ev["home_team_id"]).fillna(False), ev["away_team_id"], ev["home_team_id"])
 
     # --- shots
-    sh = ev[(ev["shooting_play"] == True) & (ev["is_free_throw"] != True) & ev["team_id"].notna()].copy()  # noqa: E712
+    # missed end-of-period heaves aren't field-goal attempts in the official box (same rule as player splits)
+    sh = ev[(ev["shooting_play"] == True) & (ev["is_free_throw"] != True) & ev["team_id"].notna() & ~missed_heave(ev)].copy()  # noqa: E712
     sh["is3"] = sh["points_attempted"] == 3
     dist = sh["shot_distance"].fillna(np.hypot(sh["coordinate_x_raw"] - 25, sh["coordinate_y_raw"] - 5.25))
     sh["dist"] = dist

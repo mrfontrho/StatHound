@@ -292,7 +292,7 @@ export function StatLines({ box, q, cfg, oppRanks: rankMaps, nextOpp }: {
             return (
               <button key={`${b[0]}-${i}`} aria-pressed={picked === i} onClick={() => setPicked(picked === i ? null : i)}
                 aria-label={`${cfg.when(b)} ${b[2] ? 'vs' : '@'} ${b[1]}: ${stub ? `under ${d.minLabel}` : `${fmtV(v)} ${stat}${v == null ? '' : `, ${hit ? 'reached' : 'below'} ${lineTxt}`}`}${part ? ', partial game' : ''}${out ? ', filtered out' : ''}`}>
-                <span className={'bar' + (out ? ' out' : (hit ? ' hit' : '') + (v == null ? ' stub' : zero ? ' tick' : '') + (part ? ' partial' : ''))} style={{ top, height: h }} />
+                <span className={'bar' + (out ? ' out' : (hit ? ' hit' : '') + (v == null ? ' stub' : zero ? ' tick' : '')) + (part && v != null ? ' partial' : '')} style={{ top, height: h }} />
                 {cells.length <= 10 && v != null && <span className="v num" style={{ top: Math.max(0, (v >= 0 ? y(v) : y0) - 14) }}>{fmtV(v)}</span>}
               </button>
             )
@@ -312,7 +312,7 @@ export function StatLines({ box, q, cfg, oppRanks: rankMaps, nextOpp }: {
       <div className="small" style={{ marginTop: 8, minHeight: 18 }}>
         {pb ? <>{cfg.when(pb)} {pb[2] ? 'vs' : '@'} {pb[1]}{isOT(pb) ? ' (OT)' : ''}{whole ? '' : `, ${periods[1]}`}: <b className="num">{thin(pb) ? `under ${d.minLabel}` : fmtV(per(pb))}</b> {thin(pb) ? '' : stat}{partial(pb) ? ' · partial game' : ''}<br />
           <span className="num">{[cfg.playingText(orig(pb)), ...cfg.detail(pb)].filter(Boolean).map((t) => t.replace(/ /g, ' ')).join(' · ')}</span></>
-          : <>Filled = at or above {lineTxt} · solid line = your number{showSeason ? ' · dashed = avg' : ''}{whole ? ` · strip = ${cfg.playingLabel} (full = whole game) · hatched = partial game, under 60% of his usual ${cfg.playingShort === 'snap' ? 'snap share' : 'minutes'}` : ''}{filtered ? ' · dashed = filtered out' : ''}{cfg.slot ? (whole ? ' · gaps = byes or missed games' : ' · gaps = no game or no play-by-play') : ''} · tap a bar</>}
+          : <>Filled = at or above {lineTxt} · solid line = your number{showSeason ? ' · dashed line = avg' : ''}{whole ? ` · strip = ${cfg.playingLabel} (full = whole game) · hatched = partial game, under 60% of his usual ${cfg.playingShort === 'snap' ? 'snap share' : 'minutes'}` : ''}{filtered ? ' · dashed outline = filtered out' : ''}{cfg.slot ? (whole ? ' · gaps = byes or missed games' : ' · gaps = no game or no play-by-play') : ''} · tap a bar</>}
       </div>
       <p className="meta" style={{ marginTop: 6 }}>
         Home {show(d, value(d, home), digits)} ({home.length} g) · Away {show(d, value(d, away), digits)} ({away.length} g){cfg.footer(frows, whole, inPart)} · past games only
