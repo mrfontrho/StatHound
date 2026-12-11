@@ -492,9 +492,12 @@ class Builder:
                 mult = 100 if BY_ID[m].unit == "pct" else 1
                 unit = " pts" if BY_ID[m].unit == "pct" else ""
                 c["delta"] = f"{signed(c['diff'] * mult, 1)}{unit}" + (f" ± {2 * c['se'] * mult:.1f}" if not pd.isna(c["se"]) else "")
-            # every game, oldest first, compact: [date, opp, home, min, pts, reb, ast] for combo totals (PRA, PR, PA, RA)
-            box = [[str(row["game_date"]), row["opponent_team_abbreviation"], int(row["home_away"] == "home"), int(row["minutes"]),
-                    int(row["points"]), int(row["rebounds"]), int(row["assists"])] for _, row in g.iterrows()]
+            # every game, oldest first, compact, for the Stat lines card (singles and combos like PRA):
+            # [date, opp, home, min, pts, reb, ast, 3pm, 3pa, fgm, fga, ftm, fta, stl, blk, tov]
+            bc = ["minutes", "points", "rebounds", "assists", "three_point_field_goals_made", "three_point_field_goals_attempted",
+                  "field_goals_made", "field_goals_attempted", "free_throws_made", "free_throws_attempted", "steals", "blocks", "turnovers"]
+            box = [[str(row["game_date"]), row["opponent_team_abbreviation"], int(row["home_away"] == "home"),
+                    *[0 if pd.isna(row[c]) else int(row[c]) for c in bc]] for _, row in g.iterrows()]
             log = []
             for _, row in g.iloc[::-1].head(15).iterrows():
                 opp = row["opponent_team_abbreviation"]

@@ -72,13 +72,14 @@ def test_tables_and_teams():
 
 
 def test_player_box_scores():
-    """Combo stats (PRA etc.) read the per-game box: every game, oldest first, matching the games count."""
+    """The Stat lines card (singles and combos like PRA) reads the per-game box: every game, oldest first, matching the games count."""
     for f in glob.glob(str(DATA / "player/*.json"))[:40]:
         p = json.loads(Path(f).read_text())
         box = p["box"]
         assert len(box) == p["games"], f
         assert [b[0] for b in box] == sorted(b[0] for b in box)
-        assert all(len(b) == 7 and min(b[3:]) >= 0 for b in box)
+        assert all(len(b) == 16 and min(b[3:]) >= 0 for b in box)
+        assert all(b[7] <= b[8] and b[9] <= b[10] and b[11] <= b[12] for b in box)  # makes never exceed attempts
 
 
 def test_size_budgets():

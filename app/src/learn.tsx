@@ -17,7 +17,7 @@ export const NBA_TOPICS: { id: string; title: string; blurb: string }[] = [
   { id: 'nba-court', title: 'Shot zones', blurb: 'Where shots come from and what they are worth' },
   { id: 'nba-usage', title: 'Usage and true shooting', blurb: 'How much a player carries, and how efficiently' },
   { id: 'nba-rest', title: 'Rest and back-to-backs', blurb: 'Schedule context for a game' },
-  { id: 'nba-combos', title: 'Combo stats (PRA, PR, PA, RA)', blurb: 'Points, rebounds and assists added together' },
+  { id: 'nba-combos', title: 'Stat lines and combos (PRA, PR, PA, RA)', blurb: 'Any box-score stat, game by game' },
 ]
 
 function N({ n }: { n: number }) { return <span className="callout">{n}</span> }
@@ -140,10 +140,11 @@ Object.assign(BODY, {
   ),
   'nba-combos': (
     <ul className="explain">
-      <li><span className="dot" /><span><b>PRA</b> = points + rebounds + assists in a game. <b>PR</b> = points + rebounds, <b>PA</b> = points + assists, <b>RA</b> = rebounds + assists.</span></li>
+      <li><span className="dot" /><span>Pick any box-score stat (points, rebounds, assists, threes, steals, blocks, turnovers, minutes, makes and attempts) or a combo.</span></li>
+      <li><span className="dot" /><span><b>PRA</b> = points + rebounds + assists in a game. <b>PR</b> = points + rebounds, <b>PA</b> = points + assists, <b>RA</b> = rebounds + assists, <b>STL+BLK</b> = steals + blocks.</span></li>
       <li><span className="dot" /><span>Season, last 10 and last 5 are per-game averages over every game he played. <b>Total</b> adds them all up.</span></li>
       <li><span className="dot" /><span>Pick a number with − and + (it starts at his season average, rounded to a half so there are no ties). <b>Filled bars reached it</b>, outlined bars fell short, and the count shows how often that happened. It's a record of past games, not a forecast.</span></li>
-      <li><span className="dot" /><span>The bars are grey on purpose: a big combo total is volume, not a grade. Check minutes in the footer: a jump in minutes usually explains a jump in totals.</span></li>
+      <li><span className="dot" /><span>The bars are grey on purpose: a big total is volume, not a grade (turnovers too: high-usage players have more). Check minutes in the footer: a jump in minutes usually explains a jump in totals.</span></li>
     </ul>
   ),
   'nba-court': (
