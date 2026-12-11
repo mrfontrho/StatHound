@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StatHound mobile · This week</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:inherit;text-decoration:none}
+.num{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1640px; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 15px; display: flex; flex-direction: column">
+  <header style="padding: 16px 16px 10px; display: flex; flex-direction: column; gap: 6px; background: #12161C; border-bottom: 1px solid #232A33">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 19px">
+        <svg width="22" height="22" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="14" width="4" height="10" rx="1" fill="#5AA9FF"></rect><rect x="9" y="8" width="4" height="16" rx="1" fill="#E6EAF0"></rect><rect x="16" y="3" width="4" height="21" rx="1" fill="#F59E4B"></rect></svg>
+        StatHound
+      </div>
+      <button aria-label="Search" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: #1C222A; color: #E6EAF0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button>
+    </div>
+    <p style="margin: 0; font-size: 12px; color: #9AA4B2">Data through Week 13 · updated Tue 6:05 AM · illustrative sample data</p>
+  </header>
+
+  <main style="padding: 16px; display: flex; flex-direction: column; gap: 16px; flex: 1">
+    <sc-if value="{{showTip}}" hint-placeholder-val="{{ true }}">
+      <section style="background: #18202B; border: 1px solid #2B3A4E; border-radius: 14px; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">New here? Three things to know</h2>
+          <button onClick="{{dismiss}}" aria-label="Dismiss tips" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; color: #9AA4B2; font-size: 18px; flex: none">×</button>
+        </div>
+        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; color: #C9D1DB">
+          <li style="display: flex; gap: 8px"><span style="flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 3px; background: #5AA9FF"></span><span><strong style="color: #E6EAF0">Blue = better than average, orange = worse.</strong> Grey means a style choice, not good or bad.</span></li>
+          <li style="display: flex; gap: 8px"><span style="flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 3px; background: #E6EAF0"></span><span><strong style="color: #E6EAF0">Team ranks run 1st–32nd</strong> (1st = best). Players get percentiles vs their position.</span></li>
+          <li style="display: flex; gap: 8px"><span style="flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; border: 2px solid #9AA4B2; box-sizing: border-box"></span><span>Tap <strong style="color: #E6EAF0">ⓘ</strong> on any chart for a 20-second "how to read".</span></li>
+        </ul>
+        <a href="mLearn.dc.html" style="align-self: flex-start; font-size: 13px; color: #7DBBFF; font-weight: 600; padding: 6px 0">Take the 60-second tour →</a>
+      </section>
+    </sc-if>
+
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <button aria-label="Previous week" onClick="{{prev}}" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #2E3640; background: #161B22; color: #E6EAF0; font-size: 18px">‹</button>
+      <div style="text-align: center">
+        <div style="font-weight: 700; font-size: 18px">Week {{week}} matchups</div>
+        <div style="font-size: 12px; color: #9AA4B2">{{weekSub}}</div>
+      </div>
+      <button aria-label="Next week" onClick="{{next}}" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #2E3640; background: #161B22; color: #E6EAF0; font-size: 18px">›</button>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9AA4B2; text-transform: uppercase; letter-spacing: .06em">Your team</h2>
+      <a href="mMatchup.dc.html" style="display: block; background: #161B22; border: 1px solid #335A85; border-radius: 14px; padding: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <div style="display: flex; align-items: baseline; gap: 8px; font-size: 20px; font-weight: 700"><span>KES</span><span style="font-size: 13px; color: #9AA4B2; font-weight: 400">6–3 @</span><span>BIS</span><span style="font-size: 13px; color: #9AA4B2; font-weight: 400">5–4</span></div>
+          <span style="font-size: 12px; color: #9AA4B2">Sun 1:00 PM</span>
+        </div>
+        <div style="font-size: 12px; color: #9AA4B2; margin-top: 4px">Market line: BIS −2.5 · total 44.5</div>
+        <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px">
+          <div style="font-size: 12px; color: #9AA4B2">Biggest gaps (offense rank vs defense rank it faces)</div>
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 13px">
+            <span style="flex: 1">KES passing vs BIS pass D</span>
+            <span class="num" style="padding: 3px 8px; border-radius: 6px; background: rgba(90,169,255,0.22); color: #A9D0FF">4th</span>
+            <span style="color: #8B95A3; font-size: 12px">vs</span>
+            <span class="num" style="padding: 3px 8px; border-radius: 6px; background: rgba(245,158,75,0.22); color: #F7C08A">27th</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 13px">
+            <span style="flex: 1">BIS rushing vs KES run D</span>
+            <span class="num" style="padding: 3px 8px; border-radius: 6px; background: rgba(90,169,255,0.22); color: #A9D0FF">6th</span>
+            <span style="color: #8B95A3; font-size: 12px">vs</span>
+            <span class="num" style="padding: 3px 8px; border-radius: 6px; background: rgba(245,158,75,0.22); color: #F7C08A">24th</span>
+          </div>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #7DBBFF; font-weight: 600">Open matchup →</div>
+      </a>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9AA4B2; text-transform: uppercase; letter-spacing: .06em">All games</h2>
+        <span style="font-size: 12px; color: #9AA4B2">Sorted by kickoff</span>
+      </div>
+      <sc-for list="{{games}}" as="g" hint-placeholder-count="6">
+        <a href="mMatchup.dc.html" style="display: flex; flex-direction: column; gap: 8px; background: #161B22; border: 1px solid #262D36; border-radius: 12px; padding: 12px 14px; min-height: 44px">
+          <div style="display: flex; justify-content: space-between; align-items: center">
+            <span style="font-weight: 600; font-size: 16px">{{g.away}} <span style="color: #8B95A3; font-weight: 400; font-size: 13px">@</span> {{g.home}}</span>
+            <span style="font-size: 12px; color: #9AA4B2">{{g.time}}</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #B4BCC8">
+            <span style="flex: 1">{{g.gap}}</span>
+            <span class="num" style="padding: 2px 7px; border-radius: 6px; background: rgba(90,169,255,0.22); color: #A9D0FF">{{g.o}}</span>
+            <span class="num" style="padding: 2px 7px; border-radius: 6px; background: rgba(245,158,75,0.22); color: #F7C08A">{{g.d}}</span>
+          </div>
+          <div style="font-size: 11px; color: #8B95A3">{{g.line}}</div>
+        </a>
+      </sc-for>
+    </section>
+  </main>
+
+  <nav aria-label="Main" style="position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #12161C; border-top: 1px solid #232A33; padding: 6px 4px 18px">
+    <a href="mWeek.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; font-size: 11px; color: #E6EAF0; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>This week</a>
+    <a href="mTeam.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; font-size: 11px; color: #9AA4B2"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"></path></svg>Teams</a>
+    <a href="mPlayer.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; font-size: 11px; color: #9AA4B2"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-4 4-6 8-6s7 2 8 6"></path></svg>Players</a>
+    <a href="mLearn.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; font-size: 11px; color: #9AA4B2"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg>Learn</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1640}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tip: true, week: 14 }; }
+  renderVals() {
+    var self = this, wk = this.state.week;
+    var G = [
+      ['OWL', 'HAR', 'Thu 8:15 PM', 'OWL rushing vs HAR run D', '3rd', '29th', 'Market: HAR −1 · total 41.5'],
+      ['CAP', 'WOL', 'Sun 1:00 PM', 'WOL passing vs CAP pass D', '9th', '31st', 'Market: WOL −6.5 · total 47'],
+      ['SAB', 'FOX', 'Sun 1:00 PM', 'FOX pass rush vs SAB pass protection', '2nd', '26th', 'Market: FOX −3 · total 43'],
+      ['PIK', 'MNT', 'Sun 4:25 PM', 'MNT 3rd downs vs PIK 3rd-down D', '5th', '28th', 'Market: MNT −4 · total 45.5'],
+      ['LYN', 'OTT', 'Sun 8:20 PM', 'LYN red zone vs OTT red-zone D', '1st', '22nd', 'Market: LYN −2.5 · total 49'],
+      ['HRN', 'CRN', 'Mon 8:15 PM', 'CRN explosives vs HRN explosives allowed', '7th', '30th', 'Market: CRN −1.5 · total 44']
+    ];
+    var games = G.map(function (g) { return { away: g[0], home: g[1], time: g[2], gap: g[3], o: g[4], d: g[5], line: g[6] }; });
+    return {
+      showTip: this.state.tip, dismiss: function () { self.setState({ tip: false }); },
+      week: wk, weekSub: wk === 14 ? 'Dec 10 – Dec 14 · 16 games' : wk < 14 ? 'Played: open recaps' : 'Ranks will update after Week 14',
+      prev: function () { self.setState({ week: Math.max(1, wk - 1) }); }, next: function () { self.setState({ week: Math.min(18, wk + 1) }); },
+      games: games
+    };
+  }
+}
+</script>
+</body>
+</html>

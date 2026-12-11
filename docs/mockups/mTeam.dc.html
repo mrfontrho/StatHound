@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StatHound mobile · Team tendencies</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1116}
+a{color:inherit;text-decoration:none}
+.num{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1300px; background: #0E1116; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 15px">
+  <header style="padding: 10px 12px 12px; background: #12161C; border-bottom: 1px solid #232A33; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 4px">
+      <a href="mWeek.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #B4BCC8">‹</a>
+      <div style="flex: 1">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 700">Kestrels</h1>
+        <div style="font-size: 12px; color: #9AA4B2">6–3 · Next: at BIS (Sun) · through Week 13</div>
+      </div>
+    </div>
+    <div role="tablist" aria-label="Side of the ball" style="display: grid; grid-template-columns: 1fr 1fr; background: #161B22; border: 1px solid #2E3640; border-radius: 12px; padding: 4px; gap: 4px">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="2">
+        <button role="tab" onClick="{{t.pick}}" style="min-height: 44px; border: 0; border-radius: 9px; font-size: 14px; font-weight: 600; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+      </sc-for>
+    </div>
+  </header>
+
+  <main style="padding: 14px 14px 32px; display: flex; flex-direction: column; gap: 14px">
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 600">Identity at a glance</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+          <span style="display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: #1C222A; border: 1px solid #2E3640; font-size: 13px"><strong style="font-weight: 600">{{c.t}}</strong><span style="font-size: 11px; color: #9AA4B2">{{c.s}}</span></span>
+        </sc-for>
+      </div>
+      <p style="margin: 0; font-size: 11px; color: #8B95A3">These are style tendencies, shown in grey: neither good nor bad on their own.</p>
+    </section>
+
+    <section style="background: #161B22; border: 1px solid #262D36; border-radius: 14px; padding: 14px">
+      <h2 style="margin: 0 0 4px; font-size: 16px; font-weight: 600">How well it works</h2>
+      <p style="margin: 0 0 10px; font-size: 12px; color: #9AA4B2">{{effSub}}</p>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{eff}}" as="e" hint-placeholder-count="4">
+          <div style="background: #0E1116; border-radius: 10px; padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px">
+            <span style="font-size: 12px; color: #C9D1DB">{{e.label}}<br><span class="num" style="color: #9AA4B2">{{e.val}}</span></span>
+            <span class="num" style="flex: none; padding: 3px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; background: {{e.bg}}; color: {{e.fg}}">{{e.rank}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <sc-if value="{{isO}}" hint-placeholder-val="{{ true }}">
+      <section style="background: #161B22; border: 1px solid #262D36; border-radius: 14px; padding: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start">
+          <div>
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">Pass or run, by situation</h2>
+            <p style="margin: 3px 0 10px; font-size: 12px; color: #9AA4B2; line-height: 1.4">Pass rate over expected (PROE): how much more often they pass than an average team would in the same spot. Close games only.</p>
+          </div>
+          <a href="mLearn.dc.html" aria-label="How to read this chart" style="flex: none; width: 44px; height: 44px; margin: -10px -10px 0 0; display: flex; align-items: center; justify-content: center; color: #9AA4B2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg></a>
+        </div>
+        <div style="display: grid; grid-template-columns: 40px repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 11px">
+          <span style="color: #9AA4B2; font-size: 10px">Down · yds to go</span><span style="text-align: center; color: #9AA4B2">1–2</span><span style="text-align: center; color: #9AA4B2">3–6</span><span style="text-align: center; color: #9AA4B2">7–10</span><span style="text-align: center; color: #9AA4B2">11+</span>
+          <sc-for list="{{proe}}" as="c" hint-placeholder-count="15">
+            <sc-if value="{{c.isLabel}}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; color: #9AA4B2; font-size: 12px">{{c.label}}</span></sc-if>
+            <sc-if value="{{c.isCell}}" hint-placeholder-val="{{ true }}">
+              <div style="height: 54px; border-radius: 7px; background: {{c.bg}}; display: flex; flex-direction: column; align-items: center; justify-content: center">
+                <span class="num" style="font-size: 13px; font-weight: 600">{{c.v}}</span>
+                <span class="num" style="font-size: 10px; color: #D5DBE3">n{{c.n}}</span>
+              </div>
+            </sc-if>
+          </sc-for>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 11px; color: #9AA4B2"><span>Runs more</span><span style="width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #2BB3A3, #2A2F37, #9B7BFF)"></span><span>Passes more</span></div>
+        <p style="margin: 8px 0 0; font-size: 11px; color: #8B95A3; text-align: center">Teal/violet = style colors. Faded cells have fewer than 20 plays.</p>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{isD}}" hint-placeholder-val="{{ false }}">
+      <section style="background: #161B22; border: 1px solid #262D36; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 14px">
+        <div>
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Where opponents find success</h2>
+          <p style="margin: 3px 0 10px; font-size: 12px; color: #9AA4B2">EPA allowed per pass attempt by zone. Orange = gives up a lot there.</p>
+          <div style="display: grid; grid-template-columns: 44px repeat(3, minmax(0, 1fr)); gap: 4px; font-size: 11px">
+            <span></span><span style="text-align: center; color: #9AA4B2">Left</span><span style="text-align: center; color: #9AA4B2">Middle</span><span style="text-align: center; color: #9AA4B2">Right</span>
+            <sc-for list="{{dzones}}" as="z" hint-placeholder-count="12">
+              <sc-if value="{{z.isLabel}}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; color: #9AA4B2">{{z.label}}</span></sc-if>
+              <sc-if value="{{z.isCell}}" hint-placeholder-val="{{ true }}"><div class="num" style="height: 46px; border-radius: 7px; background: {{z.bg}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">{{z.epa}}</div></sc-if>
+            </sc-for>
+          </div>
+        </div>
+        <div>
+          <div style="font-size: 12px; color: #9AA4B2; margin-bottom: 6px">Run defense: EPA allowed per carry by direction</div>
+          <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px">
+            <sc-for list="{{gaps}}" as="g" hint-placeholder-count="5">
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div class="num" style="width: 100%; height: 46px; border-radius: 7px; background: {{g.bg}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">{{g.epa}}</div><span style="font-size: 10px; color: #9AA4B2; text-align: center">{{g.label}}</span></div>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+    </sc-if>
+
+    <section style="background: #161B22; border: 1px solid #262D36; border-radius: 14px; padding: 14px">
+      <h2 style="margin: 0 0 4px; font-size: 16px; font-weight: 600">{{trendTitle}}</h2>
+      <p style="margin: 0 0 10px; font-size: 12px; color: #9AA4B2">{{trendSub}}</p>
+      <div style="position: relative; height: 130px; border-bottom: 1px solid #3A4350">
+        <svg viewBox="0 0 360 130" preserveAspectRatio="none" style="width: 100%; height: 130px; display: block" role="img" aria-label="{{trendTitle}} by week">
+          <line x1="0" x2="360" y1="{{lgY}}" y2="{{lgY}}" stroke="#8B95A3" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"></line>
+          <path d="{{trendD}}" fill="none" stroke="#E6EAF0" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>
+          <path d="{{dotsD}}" fill="#E6EAF0"></path>
+        </svg>
+        <span style="position: absolute; right: 0; top: {{lgLabelTop}}; font-size: 10px; color: #9AA4B2; background: #161B22; padding: 0 4px">League avg</span>
+      </div>
+      <div class="num" style="display: flex; justify-content: space-between; font-size: 10px; color: #8B95A3; margin-top: 4px"><span>Wk 1</span><span>Wk 7 (bye)</span><span>Wk 13</span></div>
+      <p style="margin: 10px 0 0; font-size: 12px; color: #C9D1DB; line-height: 1.45">{{trendNote}}</p>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { side: 'O' }; }
+  renderVals() {
+    var self = this, side = this.state.side, O = side === 'O';
+    var tabs = [['O', 'Offense'], ['D', 'Defense']].map(function (t) { var on = t[0] === side; return { label: t[1], bg: on ? '#E6EAF0' : 'transparent', fg: on ? '#0E1116' : '#B4BCC8', pick: function () { self.setState({ side: t[0] }); } }; });
+    var chips = O
+      ? [{ t: 'Pass-leaning', s: 'PROE +3.8% · 7th most' }, { t: 'Up-tempo', s: '26.9 sec/play · 5th fastest' }, { t: 'Goes for it on 4th', s: '+9% vs model · 11 of 17' }, { t: 'Shotgun-heavy', s: '71% of snaps · 12th' }]
+      : [{ t: 'Keeps passes short', s: 'Opp. aDOT 7.1 · 3rd lowest' }, { t: 'Gets run on', s: 'Opp. run rate 46% · 8th most' }, { t: 'Few blitzes', s: '5+ rushers 21% · 27th (charted)' }, { t: 'Forces long fields', s: 'Opp. start: own 27.8 · 9th' }];
+    function ord(n) { var t = ['th','st','nd','rd'], v = n % 100; return n + (t[(v - 20) % 10] || t[v] || t[0]); }
+    function chip(r) { return r <= 10 ? ['rgba(90,169,255,0.22)', '#A9D0FF'] : r >= 23 ? ['rgba(245,158,75,0.22)', '#F7C08A'] : ['#232A33', '#C9D1DB']; }
+    var E = O ? [['EPA / play', '+0.08', 6], ['Success rate', '46.9%', 8], ['Explosive rate', '10.4%', 10], ['Red-zone TD %', '51.4%', 22]] : [['EPA / play allowed', '+0.02', 19], ['Success allowed', '45.0%', 17], ['Sack rate', '7.4%', 13], ['Red-zone TD % allowed', '63.0%', 26]];
+    var eff = E.map(function (e) { var c = chip(e[2]); return { label: e[0], val: e[1], rank: ord(e[2]), bg: c[0], fg: c[1] }; });
+    var P = [['1st', [[-6.1,22],[2.4,18],[5.2,141],[9.8,9]]], ['2nd', [[-8.4,19],[1.1,47],[6.9,52],[4.0,31]]], ['3rd', [[-11.2,24],[3.5,29],[2.2,25],[-1.8,17]]]];
+    var proe = [];
+    P.forEach(function (r) { proe.push({ isLabel: true, isCell: false, label: r[0] }); r[1].forEach(function (c) { var v = c[0], a = Math.min(Math.abs(v) / 12, 1) * (c[1] < 20 ? 0.45 : 1); proe.push({ isLabel: false, isCell: true, v: (v > 0 ? '+' : '') + v.toFixed(0) + '%', n: c[1], bg: v >= 0 ? 'rgba(155,123,255,' + (0.12 + a * 0.6).toFixed(2) + ')' : 'rgba(43,179,163,' + (0.12 + a * 0.6).toFixed(2) + ')' }); }); });
+    function dbg(e) { var a = Math.min(Math.abs(e) / 0.5, 1); return e >= 0.1 ? 'rgba(245,158,75,' + (0.2 + a * 0.6).toFixed(2) + ')' : e <= -0.02 ? 'rgba(90,169,255,' + (0.2 + a * 0.6).toFixed(2) + ')' : '#232A33'; }
+    var dzones = [];
+    [['20+', [0.38, 0.12, 0.29]], ['10–19', [0.18, 0.05, 0.22]], ['0–9', [-0.06, -0.12, -0.03]], ['Behind', [-0.15, -0.21, -0.09]]].forEach(function (r) { dzones.push({ isLabel: true, isCell: false, label: r[0] }); r[1].forEach(function (e) { dzones.push({ isLabel: false, isCell: true, epa: (e > 0 ? '+' : '') + e.toFixed(2), bg: dbg(e) }); }); });
+    var gaps = [['Left end', 0.08], ['Left gaps', 0.11], ['Middle', -0.02], ['Right gaps', 0.15], ['Right end', 0.01]].map(function (g) { return { label: g[0], epa: (g[1] > 0 ? '+' : '') + g[1].toFixed(2), bg: dbg(g[1]) }; });
+    var W = O ? [54,57,52,60,58,55,null,59,61,63,60,62,64] : [0.05,-0.08,0.10,0.01,0.04,-0.02,null,0.06,0.09,0.03,0.07,0.08,0.05];
+    var lo = O ? 45 : -0.15, hi = O ? 70 : 0.15, lg = O ? 53 : 0;
+    function y(v) { return O ? 125 - (v - lo) / (hi - lo) * 120 : 5 + (v - lo) / (hi - lo) * 120; }
+    var pts = []; W.forEach(function (v, i) { if (v !== null) pts.push([i / 12 * 350 + 5, y(v)]); });
+    var trendD = pts.map(function (p, j) { return (j ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    var dotsD = pts.map(function (p) { return 'M' + (p[0] - 3).toFixed(1) + ' ' + p[1].toFixed(1) + ' a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0'; }).join(' ');
+    return {
+      tabs: tabs, chips: chips, eff: eff, effSub: O ? 'Results, ranked 1st–32nd (1st = best).' : 'Results, ranked 1st–32nd (1st = allows the least).',
+      isO: O, isD: !O, proe: proe, dzones: dzones, gaps: gaps,
+      trendTitle: O ? 'Early-down pass rate, week by week' : 'EPA allowed per play, week by week',
+      trendSub: O ? 'Close games only (win probability 20–80%). Up = passing more.' : 'Line plotted so that up = better defense (allowing less).',
+      trendD: trendD, dotsD: dotsD, lgY: y(lg), lgLabelTop: (y(lg) - 14) + 'px',
+      trendNote: O ? 'Trend: early-down passing has climbed from about 55% to 62% over the last six games. It is now 2nd-highest in that span.' : 'Trend: no clear direction. Week-to-week swings of ±0.08 are normal noise for a single game.'
+    };
+  }
+}
+</script>
+</body>
+</html>
