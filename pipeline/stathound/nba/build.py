@@ -492,6 +492,9 @@ class Builder:
                 mult = 100 if BY_ID[m].unit == "pct" else 1
                 unit = " pts" if BY_ID[m].unit == "pct" else ""
                 c["delta"] = f"{signed(c['diff'] * mult, 1)}{unit}" + (f" ± {2 * c['se'] * mult:.1f}" if not pd.isna(c["se"]) else "")
+            # every game, oldest first, compact: [date, opp, home, min, pts, reb, ast] for combo totals (PRA, PR, PA, RA)
+            box = [[str(row["game_date"]), row["opponent_team_abbreviation"], int(row["home_away"] == "home"), int(row["minutes"]),
+                    int(row["points"]), int(row["rebounds"]), int(row["assists"])] for _, row in g.iterrows()]
             log = []
             for _, row in g.iloc[::-1].head(15).iterrows():
                 opp = row["opponent_team_abbreviation"]
@@ -536,7 +539,7 @@ class Builder:
                    "weeks": games, "season": {m: r[m] for m in P.SERIES_METRICS}, "teamGames": len(team_games.get(tm, [])),
                    "percentiles": pct, "change": change, "missed": self.missed.get(pid, 0),
                    "recentMin": float(g.tail(5)["minutes"].mean()) if len(g) else None,
-                   "attempts": {"fg3": int(r["fg3a"]), "ft": int(r["fta"]), "rim_fg": int(r["rim_n"]) if not pd.isna(r["rim_n"]) else 0}, "log": log, "zones": zones, "next": nx, "through": self.through}
+                   "attempts": {"fg3": int(r["fg3a"]), "ft": int(r["fta"]), "rim_fg": int(r["rim_n"]) if not pd.isna(r["rim_n"]) else 0}, "log": log, "box": box, "zones": zones, "next": nx, "through": self.through}
             write(self.out, f"player/{pid}.json", obj)
             index.append({"id": pid, "name": r["name"], "pos": r["pos"], "team": tm, "vol": float(r["minutes"])})
             if r["qualified"]:

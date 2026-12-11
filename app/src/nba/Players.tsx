@@ -4,6 +4,7 @@ import { ZoneBars } from '../court'
 import { fmt, href, ordinal, useData, useFollow } from '../lib'
 import type { PlayerTable, SearchIndex } from '../types'
 import { ChipRow, ErrorBox, Header, Icon, InfoButton, Loading, Rank, Segmented } from '../ui'
+import { ComboCard } from './Combos'
 import { dayLabel } from './Home'
 import type { NbaPlayer } from './types'
 
@@ -141,6 +142,8 @@ export default function NbaPlayerPage({ id }: { id: string }) {
             ))}
           </div>
         </section>
+
+        {data.box && <ComboCard box={data.box} />}
 
         <section className="card">
           <div className="card-head"><h2>Game by game</h2><InfoButton topic="trend" /></div>

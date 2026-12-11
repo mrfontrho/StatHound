@@ -71,6 +71,16 @@ def test_tables_and_teams():
         assert j(f"players/{pos}.json")["rows"]
 
 
+def test_player_box_scores():
+    """Combo stats (PRA etc.) read the per-game box: every game, oldest first, matching the games count."""
+    for f in glob.glob(str(DATA / "player/*.json"))[:40]:
+        p = json.loads(Path(f).read_text())
+        box = p["box"]
+        assert len(box) == p["games"], f
+        assert [b[0] for b in box] == sorted(b[0] for b in box)
+        assert all(len(b) == 7 and min(b[3:]) >= 0 for b in box)
+
+
 def test_size_budgets():
     for pat, kb in (("game/*.json", 40), ("team/*.json", 30), ("player/*.json", 25), ("day/*.json", 40)):
         for f in glob.glob(str(DATA / pat)):

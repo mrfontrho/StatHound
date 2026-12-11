@@ -38,6 +38,7 @@ export interface NbaPlayer {
   percentiles: PctRow[]; change: Change[]; missed: number; recentMin: number | null; attempts: Record<string, number>
   log: { date: string; opp: string; home: boolean; line: string; c?: (number | string)[]; ts: number | null; oppDefRank: number; oppTier: Tier }[]
   zones: CourtZone[]
+  box?: [string, string, number, number, number, number, number][]
   next: { opp: string; home: boolean; game_id: string; date: string; rest: string; rows: { label: string; rank: number; val: string; tier: Tier; rankTxt: string }[] } | null
   through: string
 }
