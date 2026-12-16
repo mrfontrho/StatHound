@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useState, type ReactNode } from 'react'
 import { href, useData, useLeague, useRoute } from './lib'
 import type { Meta } from './types'
 import { LearnTopic } from './learn'
@@ -69,6 +69,18 @@ export function InfoButton({ topic, label = 'How to read this' }: { topic: strin
   return <button className="iconbtn" aria-label={label} onClick={() => open(topic)}><Icon name="info" /></button>
 }
 
+// ---------- share (QR code sheet; the encoder loads only when opened) ----------
+const ShareSheet = lazy(() => import('./share'))
+function ShareButton() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button className="iconbtn" aria-label="Share StatHound" onClick={() => setOpen(true)}><Icon name="share" /></button>
+      {open && <Suspense fallback={null}><ShareSheet onClose={() => setOpen(false)} /></Suspense>}
+    </>
+  )
+}
+
 // ---------- layout ----------
 export function Header({ title, sub, back = true, right }: { title?: ReactNode; sub?: ReactNode; back?: boolean; right?: ReactNode }) {
   const league = useLeague()
@@ -93,6 +105,7 @@ export function Header({ title, sub, back = true, right }: { title?: ReactNode; 
             <a href={href('nba')} aria-current={league === 'nba' ? 'page' : undefined} onClick={() => localStorage.setItem('sh-league', 'nba')}>NBA</a>
           </nav>
         )}
+        <ShareButton />
         <a className="iconbtn" href={league === 'nba' ? href('nba', 'search') : href('search')} aria-label="Search"><Icon name="search" /></a>
       </div>
       {!back && league === 'nfl' && meta && (
